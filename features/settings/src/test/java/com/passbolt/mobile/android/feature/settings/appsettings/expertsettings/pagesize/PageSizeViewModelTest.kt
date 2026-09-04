@@ -105,6 +105,7 @@ class PageSizeViewModelTest : KoinTest {
                 accessibilityPoliciesConsentGiven = true,
                 deprecatedOsWarningHiddenForSdk = null,
                 isLocalNetworkPermissionDialogHidden = false,
+                isCopyTotpOnAutofillEnabled = false,
             )
         val getAutomaticPageSizeUseCase: GetAutomaticPageSizeUseCase = get()
         whenever(getAutomaticPageSizeUseCase.execute(Unit)) doReturn

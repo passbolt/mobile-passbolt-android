@@ -123,6 +123,7 @@ class WelcomeViewModelTest : KoinTest {
                 accessibilityPoliciesConsentGiven = true,
                 deprecatedOsWarningHiddenForSdk = null,
                 isLocalNetworkPermissionDialogHidden = false,
+                isCopyTotpOnAutofillEnabled = false,
             )
     }
 
@@ -205,6 +206,7 @@ class WelcomeViewModelTest : KoinTest {
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
                     isLocalNetworkPermissionDialogHidden = false,
+                    isCopyTotpOnAutofillEnabled = false,
                 )
 
             viewModel = get()

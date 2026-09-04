@@ -93,5 +93,6 @@ class ApplyAutomaticPageSizeUseCaseTest {
         accessibilityPoliciesConsentGiven = false,
         deprecatedOsWarningHiddenForSdk = null,
         isLocalNetworkPermissionDialogHidden = false,
+        isCopyTotpOnAutofillEnabled = false,
     )
 }

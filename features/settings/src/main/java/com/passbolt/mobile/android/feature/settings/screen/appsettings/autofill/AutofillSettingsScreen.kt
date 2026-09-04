@@ -87,6 +87,7 @@ import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.GoBack
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleChromeNativeAutofill
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleCopyTotpOnAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleCredentialProvider
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.UpdateAutofillState
@@ -293,6 +294,14 @@ fun AutofillSettingsScreen(
                         },
                     onClick = { onIntent(ToggleCredentialProvider) },
                     isEnabled = state.isCredentialProviderSupported,
+                )
+
+                SwitchWithDescriptionItem(
+                    title = stringResource(LocalizationR.string.settings_autofill_copy_totp),
+                    description = stringResource(LocalizationR.string.settings_autofill_copy_totp_description),
+                    isChecked = state.isCopyTotpOnAutofillChecked,
+                    onClick = { onIntent(ToggleCopyTotpOnAutofill) },
+                    titleColor = titleColor,
                 )
             }
         },

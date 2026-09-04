@@ -30,6 +30,7 @@ data class AutofillSettingsState(
     val isChromeNativeAutofillEnabled: Boolean = false,
     val isCredentialProviderSupported: Boolean = false,
     val isCredentialProviderChecked: Boolean = false,
+    val isCopyTotpOnAutofillChecked: Boolean = false,
 ) {
     val isAutofillConflictDetected: Boolean
         get() = isNativeAutofillChecked && isAccessibilityAutofillChecked

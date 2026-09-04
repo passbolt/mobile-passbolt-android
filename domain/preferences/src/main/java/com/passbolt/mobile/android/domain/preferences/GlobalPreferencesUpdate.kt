@@ -36,4 +36,5 @@ data class GlobalPreferencesUpdate(
     val accessibilityPoliciesConsentGiven: Boolean? = null,
     val deprecatedOsWarningHiddenForSdk: Int? = null,
     val isLocalNetworkPermissionDialogHidden: Boolean? = null,
+    val isCopyTotpOnAutofillEnabled: Boolean? = null,
 )

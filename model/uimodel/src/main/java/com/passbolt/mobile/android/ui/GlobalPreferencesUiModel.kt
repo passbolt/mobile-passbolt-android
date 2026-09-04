@@ -13,4 +13,5 @@ data class GlobalPreferencesUiModel(
     val accessibilityPoliciesConsentGiven: Boolean,
     val deprecatedOsWarningHiddenForSdk: Int?,
     val isLocalNetworkPermissionDialogHidden: Boolean,
+    val isCopyTotpOnAutofillEnabled: Boolean,
 )

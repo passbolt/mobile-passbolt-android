@@ -116,6 +116,7 @@ class LocalNetworkPermissionInteractorTest {
                 accessibilityPoliciesConsentGiven = false,
                 deprecatedOsWarningHiddenForSdk = null,
                 isLocalNetworkPermissionDialogHidden = isHidden,
+                isCopyTotpOnAutofillEnabled = false,
             )
     }
 
