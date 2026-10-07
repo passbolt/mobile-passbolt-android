@@ -8,7 +8,6 @@
     <string name="got_it">了解しました</string>
     <string name="try_again">もう一度やり直してください</string>
     <string name="continue_label">続行</string>
-    <string name="copied_info">\"%s\"をコピーしました！</string>
     <string name="stop_scanning">スキャンを停止</string>
     <string name="delete">削除</string>
     <string name="are_you_sure">よろしいですか？</string>

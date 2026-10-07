@@ -11,7 +11,6 @@
     <string name="got_it">Got it</string>
     <string name="try_again">Try again</string>
     <string name="continue_label">Continue</string>
-    <string name="copied_info">%s copied!</string>
     <string name="stop_scanning">Stop scanning</string>
     <string name="delete">Delete</string>
     <string name="are_you_sure">Are you sure?</string>

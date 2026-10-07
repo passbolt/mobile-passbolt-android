@@ -8,7 +8,6 @@
     <string name="got_it">Понятно</string>
     <string name="try_again">Повторить</string>
     <string name="continue_label">Продолжить</string>
-    <string name="copied_info">%s: копия создана!</string>
     <string name="stop_scanning">Прекратить поиск</string>
     <string name="delete">Удалить</string>
     <string name="are_you_sure">Вы уверены?</string>
