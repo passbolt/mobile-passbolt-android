@@ -35,6 +35,7 @@ val passphraseMemoryCacheModule =
                 lifecycleOwner = get(named<ProcessLifecycleOwner>()),
                 dataRefreshTrackingFlow = get(),
                 authOnEveryEntryChecker = get(),
+                timeProvider = get(),
             )
         }
     }
