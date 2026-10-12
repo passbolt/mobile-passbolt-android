@@ -8,7 +8,6 @@
     <string name="got_it">J\'ai compris</string>
     <string name="try_again">Veuillez réessayer</string>
     <string name="continue_label">Continuer</string>
-    <string name="copied_info">%s copié !</string>
     <string name="stop_scanning">Arrêter le scan</string>
     <string name="delete">Supprimer</string>
     <string name="are_you_sure">Êtes-vous sûr ?</string>

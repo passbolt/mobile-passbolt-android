@@ -8,7 +8,6 @@
     <string name="got_it">확인</string>
     <string name="try_again">재시도</string>
     <string name="continue_label">계속</string>
-    <string name="copied_info">%s 복사됨!</string>
     <string name="stop_scanning">스캔 중지</string>
     <string name="delete">삭제</string>
     <string name="are_you_sure">확실하나요?</string>

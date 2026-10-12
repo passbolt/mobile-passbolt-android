@@ -8,7 +8,6 @@
     <string name="got_it">明白了</string>
     <string name="try_again">重试</string>
     <string name="continue_label">继续</string>
-    <string name="copied_info">%s 已经复制！</string>
     <string name="stop_scanning">停止扫描</string>
     <string name="delete">删除</string>
     <string name="are_you_sure">确定？</string>

@@ -30,11 +30,8 @@ import android.content.ClipDescription.MIMETYPE_TEXT_PLAIN
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
-import android.widget.Toast
-import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 class ClipboardAccess(
     private val clipboardManager: ClipboardManager?,
@@ -52,23 +49,11 @@ class ClipboardAccess(
             ClipData.newPlainText(label, value).apply {
                 description.extras =
                     PersistableBundle().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, isSensitive)
-                        }
+                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, isSensitive)
                     }
             },
         )
-        showToastForOlderAndroidVersions(context, label)
         scheduleClearPrimaryClip(context)
-    }
-
-    private fun showToastForOlderAndroidVersions(
-        context: Context,
-        label: String,
-    ) {
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S) {
-            Toast.makeText(context, context.getString(LocalizationR.string.copied_info, label), Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun scheduleClearPrimaryClip(context: Context) {

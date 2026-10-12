@@ -7,8 +7,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":localization"))
-
     implementation(platform(libs.koin.bom))
     implementation(libs.koin)
 }
