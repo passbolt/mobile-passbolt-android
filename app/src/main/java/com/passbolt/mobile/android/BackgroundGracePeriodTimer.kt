@@ -24,41 +24,35 @@
 package com.passbolt.mobile.android
 
 import androidx.annotation.VisibleForTesting
-import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.passbolt.mobile.android.common.time.TimeProvider
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicBoolean
 
 class BackgroundGracePeriodTimer(
-    coroutineLaunchContext: CoroutineLaunchContext,
+    private val timeProvider: TimeProvider,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + coroutineLaunchContext.ui)
-    private var gracePeriodJob: Job? = null
-    private val withinGracePeriod = AtomicBoolean(false)
+    @Volatile
+    private var gracePeriodStartMillis: Long? = null
 
     fun start() {
-        gracePeriodJob?.cancel()
-        withinGracePeriod.set(true)
+        gracePeriodStartMillis = timeProvider.getElapsedRealtimeMillis()
         Timber.d("[Session] Background authentication grace period started")
-        gracePeriodJob =
-            scope.launch {
-                delay(GRACE_PERIOD_MILLIS)
-                withinGracePeriod.set(false)
-                gracePeriodJob = null
-                Timber.d("[Session] Background authentication grace period expired")
-            }
     }
 
     fun reset() {
-        gracePeriodJob?.cancel()
-        withinGracePeriod.set(false)
+        gracePeriodStartMillis = null
     }
 
-    fun isWithinGracePeriod(): Boolean = withinGracePeriod.get()
+    fun isWithinGracePeriod(): Boolean {
+        val startMillis = gracePeriodStartMillis ?: return false
+        val elapsedMillis = timeProvider.getElapsedRealtimeMillis() - startMillis
+        return if (elapsedMillis < GRACE_PERIOD_MILLIS) {
+            Timber.d("[Session] Background authentication grace period active after $elapsedMillis ms")
+            true
+        } else {
+            Timber.d("[Session] Background authentication grace period expired after $elapsedMillis ms")
+            false
+        }
+    }
 
     companion object {
         @VisibleForTesting
