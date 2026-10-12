@@ -6,6 +6,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.passbolt.mobile.android.common.coroutinetimer.timerFlow
 import com.passbolt.mobile.android.common.datarefresh.DataRefreshTrackingFlow
 import com.passbolt.mobile.android.common.extension.erase
+import com.passbolt.mobile.android.common.time.TimeProvider
 import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ class PassphraseMemoryCache(
     private val lifecycleOwner: LifecycleOwner,
     private val dataRefreshTrackingFlow: DataRefreshTrackingFlow,
     private val authOnEveryEntryChecker: AuthOnEveryEntryChecker,
+    private val timeProvider: TimeProvider,
 ) : DefaultLifecycleObserver {
     private val stateLock = ReentrantLock()
     private var state: State = State.Empty
@@ -62,13 +64,18 @@ class PassphraseMemoryCache(
         stateLock.withLock {
             clear()
             initializeObservers()
-            state = State.Cached(passphrase = passphrase.copyOf(), currentTimerMillis = TIMER_TICK_MILLIS)
+            state =
+                State.Cached(
+                    passphrase = passphrase.copyOf(),
+                    cachedAtElapsedRealtimeMillis = timeProvider.getElapsedRealtimeMillis(),
+                )
         }
         Timber.d("[Session] Passphrase cached")
     }
 
     fun get() =
         stateLock.withLock {
+            clearIfExpired()
             when (val current = state) {
                 is State.Cached -> PotentialPassphrase.Passphrase(current.passphrase.copyOf())
                 is State.Empty -> PotentialPassphrase.PassphraseNotPresent()
@@ -78,28 +85,42 @@ class PassphraseMemoryCache(
     @Suppress("MagicNumber") // second has 1000 millis
     fun getSessionDurationSeconds() =
         stateLock.withLock {
+            clearIfExpired()
             (state as? State.Cached)?.let {
-                (CACHE_EXPIRATION_MILLIS - it.currentTimerMillis) / 1000
+                (CACHE_EXPIRATION_MILLIS - it.elapsedMillis()) / 1000
             }
         }
 
-    fun hasPassphrase() = stateLock.withLock { state is State.Cached }
+    fun hasPassphrase() =
+        stateLock.withLock {
+            clearIfExpired()
+            state is State.Cached
+        }
 
     private fun initializeObservers() {
         lifecycleObserverScope.launch {
             lifecycleOwner.lifecycle.addObserver(this@PassphraseMemoryCache)
         }
         timerScope.launch {
-            timerFlow.collect { onTimerTick(it) }
+            timerFlow.collect { onTimerTick() }
             scheduleClear()
         }
     }
 
-    private fun onTimerTick(tick: Long) {
-        stateLock.withLock {
-            (state as? State.Cached)?.currentTimerMillis = tick * TIMER_TICK_MILLIS
+    private fun onTimerTick() {
+        stateLock.withLock { clearIfExpired() }
+    }
+
+    private fun clearIfExpired() {
+        val cached = state as? State.Cached ?: return
+        val elapsedMillis = cached.elapsedMillis()
+        if (elapsedMillis >= CACHE_EXPIRATION_MILLIS) {
+            Timber.d("[Session] Passphrase cache expired after $elapsedMillis ms")
+            clear()
         }
     }
+
+    private fun State.Cached.elapsedMillis() = timeProvider.getElapsedRealtimeMillis() - cachedAtElapsedRealtimeMillis
 
     fun clear() {
         stateLock.withLock {
@@ -132,7 +153,7 @@ class PassphraseMemoryCache(
 
         class Cached(
             val passphrase: ByteArray,
-            var currentTimerMillis: Long,
+            val cachedAtElapsedRealtimeMillis: Long,
         ) : State()
     }
 
