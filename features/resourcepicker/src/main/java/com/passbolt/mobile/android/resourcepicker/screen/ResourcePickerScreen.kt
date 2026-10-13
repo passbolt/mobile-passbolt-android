@@ -196,7 +196,7 @@ private fun ResourcePickerScreen(
                 val confirmationModel = confirmationModelFactory.create(state.confirmationType)
                 ConfirmAlertDialog(
                     titleResId = confirmationModel.titleResId,
-                    messageResId = confirmationModel.messageResId,
+                    message = stringResource(confirmationModel.messageResId),
                     positiveButtonResId = confirmationModel.positiveButtonResId,
                     onConfirm = { onIntent(ConfirmOtpLink(state.pickAction)) },
                     onDismiss = { onIntent(CloseConfirmationDialog) },

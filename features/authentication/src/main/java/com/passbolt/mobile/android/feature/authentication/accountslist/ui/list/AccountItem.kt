@@ -91,7 +91,7 @@ internal fun AccountItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = account.title,
+                text = account.label,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -125,7 +125,7 @@ private fun AccountItemPreview() {
         account =
             AccountModel(
                 userId = "1",
-                title = "Ada Lovelace",
+                label = "Ada Lovelace",
                 email = "ada@passbolt.com",
                 avatar = null,
                 url = "https://passbolt.com",
@@ -144,7 +144,7 @@ private fun AccountItemRemoveModePreview() {
         account =
             AccountModel(
                 userId = "1",
-                title = "Ada Lovelace",
+                label = "Ada Lovelace",
                 email = "ada@passbolt.com",
                 avatar = null,
                 url = "https://passbolt.com",

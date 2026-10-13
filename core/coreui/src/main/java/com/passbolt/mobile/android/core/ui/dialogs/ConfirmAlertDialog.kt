@@ -34,7 +34,7 @@ import com.passbolt.mobile.android.core.localization.R as LocalizationR
 @Composable
 fun ConfirmAlertDialog(
     @StringRes titleResId: Int,
-    @StringRes messageResId: Int,
+    message: String,
     @StringRes positiveButtonResId: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -42,7 +42,7 @@ fun ConfirmAlertDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleResId)) },
-        text = { Text(stringResource(messageResId)) },
+        text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(positiveButtonResId))
