@@ -208,6 +208,22 @@
     }
   },
   {
+    "groupId": "androidx.browser",
+    "artifactId": "browser",
+    "version": "1.10.0",
+    "name": "Browser",
+    "spdxLicenses": [
+      {
+        "identifier": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      }
+    ],
+    "scm": {
+      "url": "https://cs.android.com/androidx/platform/frameworks/support"
+    }
+  },
+  {
     "groupId": "androidx.camera",
     "artifactId": "camera-camera2",
     "version": "1.6.2",
@@ -407,7 +423,7 @@
   {
     "groupId": "androidx.compose.animation",
     "artifactId": "animation",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Animation",
     "spdxLicenses": [
       {
@@ -423,7 +439,7 @@
   {
     "groupId": "androidx.compose.animation",
     "artifactId": "animation-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Animation",
     "spdxLicenses": [
       {
@@ -439,7 +455,7 @@
   {
     "groupId": "androidx.compose.animation",
     "artifactId": "animation-core",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Animation Core",
     "spdxLicenses": [
       {
@@ -455,7 +471,7 @@
   {
     "groupId": "androidx.compose.animation",
     "artifactId": "animation-core-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Animation Core",
     "spdxLicenses": [
       {
@@ -471,7 +487,7 @@
   {
     "groupId": "androidx.compose.foundation",
     "artifactId": "foundation",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Foundation",
     "spdxLicenses": [
       {
@@ -487,7 +503,7 @@
   {
     "groupId": "androidx.compose.foundation",
     "artifactId": "foundation-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Foundation",
     "spdxLicenses": [
       {
@@ -503,7 +519,7 @@
   {
     "groupId": "androidx.compose.foundation",
     "artifactId": "foundation-layout",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Layouts",
     "spdxLicenses": [
       {
@@ -519,7 +535,7 @@
   {
     "groupId": "androidx.compose.foundation",
     "artifactId": "foundation-layout-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Layouts",
     "spdxLicenses": [
       {
@@ -567,7 +583,7 @@
   {
     "groupId": "androidx.compose.material",
     "artifactId": "material-ripple",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Material Ripple",
     "spdxLicenses": [
       {
@@ -583,7 +599,7 @@
   {
     "groupId": "androidx.compose.material",
     "artifactId": "material-ripple-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Material Ripple",
     "spdxLicenses": [
       {
@@ -663,7 +679,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime",
     "spdxLicenses": [
       {
@@ -679,7 +695,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime",
     "spdxLicenses": [
       {
@@ -695,7 +711,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-annotation",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime Annotation",
     "spdxLicenses": [
       {
@@ -711,7 +727,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-annotation-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime Annotation",
     "spdxLicenses": [
       {
@@ -727,7 +743,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-retain",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime Retain",
     "spdxLicenses": [
       {
@@ -743,7 +759,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-retain-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Runtime Retain",
     "spdxLicenses": [
       {
@@ -759,7 +775,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-saveable",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Saveable",
     "spdxLicenses": [
       {
@@ -775,7 +791,7 @@
   {
     "groupId": "androidx.compose.runtime",
     "artifactId": "runtime-saveable-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Saveable",
     "spdxLicenses": [
       {
@@ -791,7 +807,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI",
     "spdxLicenses": [
       {
@@ -807,7 +823,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI",
     "spdxLicenses": [
       {
@@ -823,7 +839,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-geometry",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Geometry",
     "spdxLicenses": [
       {
@@ -839,7 +855,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-geometry-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Geometry",
     "spdxLicenses": [
       {
@@ -855,7 +871,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-graphics",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Graphics",
     "spdxLicenses": [
       {
@@ -871,7 +887,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-graphics-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Graphics",
     "spdxLicenses": [
       {
@@ -887,7 +903,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-text",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI Text",
     "spdxLicenses": [
       {
@@ -903,7 +919,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-text-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI Text",
     "spdxLicenses": [
       {
@@ -919,7 +935,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Tooling",
     "spdxLicenses": [
       {
@@ -935,7 +951,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Tooling",
     "spdxLicenses": [
       {
@@ -951,7 +967,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling-data",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Tooling Data",
     "spdxLicenses": [
       {
@@ -967,7 +983,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling-data-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Tooling Data",
     "spdxLicenses": [
       {
@@ -983,7 +999,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling-preview",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI Preview Tooling",
     "spdxLicenses": [
       {
@@ -999,7 +1015,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-tooling-preview-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose UI Preview Tooling",
     "spdxLicenses": [
       {
@@ -1015,7 +1031,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-unit",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Unit",
     "spdxLicenses": [
       {
@@ -1031,7 +1047,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-unit-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Unit",
     "spdxLicenses": [
       {
@@ -1047,7 +1063,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-util",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Util",
     "spdxLicenses": [
       {
@@ -1063,7 +1079,7 @@
   {
     "groupId": "androidx.compose.ui",
     "artifactId": "ui-util-android",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "name": "Compose Util",
     "spdxLicenses": [
       {
@@ -1255,7 +1271,7 @@
   {
     "groupId": "androidx.databinding",
     "artifactId": "viewbinding",
-    "version": "9.4.0",
+    "version": "9.4.1",
     "spdxLicenses": [
       {
         "identifier": "Apache-2.0",
@@ -3804,7 +3820,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil",
     "spdxLicenses": [
       {
@@ -3820,7 +3836,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil",
     "spdxLicenses": [
       {
@@ -3836,7 +3852,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-compose",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-compose",
     "spdxLicenses": [
       {
@@ -3852,7 +3868,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-compose-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-compose",
     "spdxLicenses": [
       {
@@ -3868,7 +3884,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-compose-core",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-compose-core",
     "spdxLicenses": [
       {
@@ -3884,7 +3900,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-compose-core-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-compose-core",
     "spdxLicenses": [
       {
@@ -3900,7 +3916,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-core",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-core",
     "spdxLicenses": [
       {
@@ -3916,7 +3932,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-core-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-core",
     "spdxLicenses": [
       {
@@ -3932,7 +3948,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-network-core",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-network-core",
     "spdxLicenses": [
       {
@@ -3948,7 +3964,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-network-core-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-network-core",
     "spdxLicenses": [
       {
@@ -3964,7 +3980,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-network-okhttp",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-network-okhttp",
     "spdxLicenses": [
       {
@@ -3980,7 +3996,7 @@
   {
     "groupId": "io.coil-kt.coil3",
     "artifactId": "coil-network-okhttp-android",
-    "version": "3.6.2",
+    "version": "3.6.3",
     "name": "coil-network-okhttp",
     "spdxLicenses": [
       {
@@ -4268,7 +4284,7 @@
   {
     "groupId": "net.zetetic",
     "artifactId": "sqlcipher-android",
-    "version": "4.18.0",
+    "version": "4.19.0",
     "name": "sqlcipher-android",
     "unknownLicenses": [
       {
@@ -4827,7 +4843,7 @@
   {
     "groupId": "org.jetbrains.kotlin",
     "artifactId": "kotlin-stdlib",
-    "version": "2.4.10",
+    "version": "2.4.20",
     "name": "Kotlin Stdlib",
     "spdxLicenses": [
       {
@@ -4843,7 +4859,7 @@
   {
     "groupId": "org.jetbrains.kotlin",
     "artifactId": "kotlin-stdlib-common",
-    "version": "2.4.10",
+    "version": "2.4.20",
     "name": "Kotlin Stdlib Common",
     "spdxLicenses": [
       {

@@ -30,8 +30,8 @@ configure<LicenseeExtension> {
     allowUrl("https://jsoup.org/license")
 }
 
-val projectVersionName: String by rootProject.extra
-val projectVersionCode: Int by rootProject.extra
+val projectVersionName = rootProject.extra["projectVersionName"] as String
+val projectVersionCode = rootProject.extra["projectVersionCode"] as Int
 
 fun getVersionCode(): Int = System.getenv("GITLAB_BUILD_NUMBER")?.toInt() ?: projectVersionCode
 
