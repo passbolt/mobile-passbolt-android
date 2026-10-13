@@ -2,6 +2,7 @@ package com.passbolt.mobile.android.feature.home.navigation
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.remember
+import androidx.navigation3.runtime.result.ResultEffect
 import com.passbolt.mobile.android.core.compose.PassboltTheme
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
 import com.passbolt.mobile.android.core.navigation.compose.base.EntryProviderInstaller
@@ -11,7 +12,6 @@ import com.passbolt.mobile.android.core.navigation.compose.results.CreateFolderC
 import com.passbolt.mobile.android.core.navigation.compose.results.OtpScanCompleteResult
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourceDetailsCompleteResult
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourceFormCompleteResult
-import com.passbolt.mobile.android.core.navigation.compose.results.ResultEffect
 import com.passbolt.mobile.android.core.navigation.compose.results.ShareCompleteResult
 import com.passbolt.mobile.android.feature.home.screen.DefaultResourceHandlingStrategy
 import com.passbolt.mobile.android.feature.home.screen.HomeIntent.FolderCreateReturned
