@@ -15,7 +15,7 @@ private const val SCREEN_HEIGHT_DP = 800
 private val adaAccount =
     AccountModel(
         userId = "1",
-        title = "Ada Lovelace",
+        label = "Ada Lovelace",
         email = "ada@passbolt.com",
         avatar = null,
         url = "https://passbolt.com",
@@ -24,7 +24,7 @@ private val adaAccount =
 private val bettyAccount =
     AccountModel(
         userId = "2",
-        title = "Betty Holberton",
+        label = "Betty Holberton",
         email = "betty@passbolt.com",
         avatar = null,
         url = "https://passbolt.com",

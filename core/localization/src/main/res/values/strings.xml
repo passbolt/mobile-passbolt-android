@@ -164,7 +164,7 @@
     <string name="accounts_list_remove_account">Remove</string>
     <string name="accounts_list_removing_done">Done</string>
     <string name="accounts_list_add_new_account">Add new account</string>
-    <string name="accounts_list_remove_account_message">This will remove your account from this device. Your passwords will not be deleted.</string>
+    <string name="accounts_list_remove_account_message">This will remove the account \"%s\" from this device. Your passwords will not be deleted.</string>
     <string name="accounts_list_manage_accounts">Manage accounts</string>
     <string name="accounts_list_account_removed">The account has been removed from this device.</string>
 
