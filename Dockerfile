@@ -11,6 +11,7 @@ ENV ANDROID_HOME="/usr/local/android-sdk" \
 # git + config: needed for gradle lockfiles verification
 # jdk 17: gradle compile toolchain (gradle daemon toolchain runs on jdk 21)
 # python3: required by gcloud cli
+# jq: needed by the firebase app distribution job to set up the WLIF impersonation credentials
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         wget \
@@ -18,6 +19,7 @@ RUN apt-get update \
         git \
         openjdk-17-jdk-headless \
         python3 \
+        jq \
     && git config --system --add safe.directory '*' \
     && rm -rf /var/lib/apt/lists/*
 
