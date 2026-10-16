@@ -34,6 +34,7 @@ import com.passbolt.mobile.android.data.preferences.KEY_DEBUG_LOGS_LAST_APP_VERS
 import com.passbolt.mobile.android.data.preferences.KEY_DEPRECATED_OS_WARNING_HIDDEN_FOR_SDK
 import com.passbolt.mobile.android.data.preferences.KEY_IS_AUTH_REQUIRED_ON_EVERY_ENTRY
 import com.passbolt.mobile.android.data.preferences.KEY_IS_HIDE_ROOT_DIALOG_ENABLED
+import com.passbolt.mobile.android.data.preferences.KEY_IS_LOCAL_NETWORK_PERMISSION_DIALOG_HIDDEN
 import com.passbolt.mobile.android.domain.preferences.GlobalPreferencesLocalDataSource
 import com.passbolt.mobile.android.domain.preferences.GlobalPreferencesUpdate
 import com.passbolt.mobile.android.domain.preferences.PreferencesDefaults
@@ -61,6 +62,8 @@ internal class GlobalPreferencesLocalDataSourceImpl(
             sharedPreferences.getBoolean(KEY_ACCESSIBILITY_POLICIES_CONSENT_GIVEN, false)
         val deprecatedOsWarningHiddenForSdk =
             sharedPreferences.getInt(KEY_DEPRECATED_OS_WARNING_HIDDEN_FOR_SDK, -1).let { if (it == -1) null else it }
+        val isLocalNetworkPermissionDialogHidden =
+            sharedPreferences.getBoolean(KEY_IS_LOCAL_NETWORK_PERMISSION_DIALOG_HIDDEN, false)
         return GlobalPreferencesUiModel(
             areDebugLogsEnabled = areDebugLogsEnabled,
             debugLogFileCreationDateTime = debugLogsCreationDateTime,
@@ -71,6 +74,7 @@ internal class GlobalPreferencesLocalDataSourceImpl(
             isApiFetchPageSizeManuallySet = isApiFetchPageSizeManuallySet,
             accessibilityPoliciesConsentGiven = accessibilityPoliciesConsentGiven,
             deprecatedOsWarningHiddenForSdk = deprecatedOsWarningHiddenForSdk,
+            isLocalNetworkPermissionDialogHidden = isLocalNetworkPermissionDialogHidden,
         )
     }
 
@@ -103,6 +107,9 @@ internal class GlobalPreferencesLocalDataSourceImpl(
             }
             update.deprecatedOsWarningHiddenForSdk?.let {
                 putInt(KEY_DEPRECATED_OS_WARNING_HIDDEN_FOR_SDK, it)
+            }
+            update.isLocalNetworkPermissionDialogHidden?.let {
+                putBoolean(KEY_IS_LOCAL_NETWORK_PERMISSION_DIALOG_HIDDEN, it)
             }
         }
     }

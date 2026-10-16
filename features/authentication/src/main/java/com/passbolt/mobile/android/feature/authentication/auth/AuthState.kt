@@ -21,6 +21,8 @@ data class AuthState(
     val accountDoesNotExistUrl: String = "",
     val showServerFingerprintChanged: Boolean = false,
     val serverFingerprintChangedFingerprint: String = "",
+    val showLocalNetworkPermissionDialog: Boolean = false,
+    val canGrantLocalNetworkPermission: Boolean = false,
 ) {
     data class AccountData(
         val label: String = "",

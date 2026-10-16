@@ -178,7 +178,7 @@ class AppNavigator(
         val sendIntent =
             Intent().apply {
                 action = Intent.ACTION_SEND
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 type = fileMimeType
 
                 putExtra(Intent.EXTRA_STREAM, contentUri)

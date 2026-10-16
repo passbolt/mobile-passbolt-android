@@ -1,10 +1,15 @@
 package com.passbolt.mobile.android.core.ui.dialogs
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 /**
@@ -35,15 +40,38 @@ fun ServerNotReachableDialog(
     isVisible: Boolean,
     domain: String,
     onDismiss: () -> Unit,
+    canGrantLocalNetworkPermission: Boolean = false,
+    onGrantLocalNetworkPermission: () -> Unit = {},
 ) {
     if (isVisible) {
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(LocalizationR.string.dialog_server_not_reachable_title)) },
-            text = { Text(stringResource(LocalizationR.string.dialog_server_not_reachable_message, domain)) },
+            text = {
+                Column {
+                    Text(stringResource(LocalizationR.string.dialog_server_not_reachable_message, domain))
+                    if (canGrantLocalNetworkPermission) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(LocalizationR.string.dialog_server_not_reachable_local_network_hint))
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(LocalizationR.string.dialog_server_not_reachable_got_it))
+                if (canGrantLocalNetworkPermission) {
+                    TextButton(onClick = onGrantLocalNetworkPermission) {
+                        Text(stringResource(LocalizationR.string.dialog_server_not_reachable_grant_permission))
+                    }
+                } else {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(LocalizationR.string.dialog_server_not_reachable_got_it))
+                    }
+                }
+            },
+            dismissButton = {
+                if (canGrantLocalNetworkPermission) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(LocalizationR.string.dialog_server_not_reachable_got_it))
+                    }
                 }
             },
         )

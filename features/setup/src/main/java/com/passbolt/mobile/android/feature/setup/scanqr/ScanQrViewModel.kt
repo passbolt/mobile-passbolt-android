@@ -42,20 +42,26 @@ import com.passbolt.mobile.android.domain.accounts.usecase.UpdateAccountDataUseC
 import com.passbolt.mobile.android.domain.mobiletransfer.usecase.UpdateTransferUseCase
 import com.passbolt.mobile.android.domain.privatekey.model.PrivateKey
 import com.passbolt.mobile.android.domain.privatekey.usecase.SavePrivateKeyUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.LocalNetworkPermissionInteractor
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.AccessLogs
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.ConfirmSetupLeave
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissHelpMenu
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissServerNotReachable
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissSetupLeave
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GoBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GrantLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.ImportProfileManually
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.LocalNetworkPermissionResolved
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.OpenHelpMenu
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SelectedAccountKit
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SkipLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.StartCameraError
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToAppSettings
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToImportProfile
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToLogs
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToSummary
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.RequestLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrState.TooltipMessage.CAMERA_ERROR
 import com.passbolt.mobile.android.feature.setup.scanqr.qrparser.ParseResult
 import com.passbolt.mobile.android.feature.setup.scanqr.qrparser.ParseResult.Failure
@@ -73,6 +79,7 @@ import com.passbolt.mobile.android.feature.setup.scanqr.qrparser.ScanQrParser
 import com.passbolt.mobile.android.ui.AccountSetupDataModel
 import com.passbolt.mobile.android.ui.ResultStatus
 import com.passbolt.mobile.android.ui.Status
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -90,6 +97,7 @@ internal class ScanQrViewModel(
     private val accountsInteractor: AccountsInteractor,
     private val accountKitParser: AccountKitParser,
     private val fetchFileAsStringUseCase: FetchFileAsStringUseCase,
+    private val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor,
 ) : SideEffectViewModel<ScanQrState, ScanQrSideEffect>(ScanQrState()) {
     private lateinit var authToken: String
     private lateinit var transferUuid: String
@@ -98,7 +106,9 @@ internal class ScanQrViewModel(
     private var totalPages: Int by Delegates.notNull()
     private var currentPage = 0
     private var qrScanningJob: Job? = null
+    private var localNetworkPermissionRequest: CompletableDeferred<Unit>? = null
 
+    @Suppress("CyclomaticComplexMethod")
     fun onIntent(intent: ScanQrIntent) {
         when (intent) {
             GoBack -> updateViewState { copy(showSetupLeaveConfirmationDialog = true) }
@@ -118,6 +128,9 @@ internal class ScanQrViewModel(
             DismissServerNotReachable -> updateViewState { copy(showServerNotReachableDialog = false) }
             is SelectedAccountKit -> accountKitSelected(intent.accountKit)
             is ScanQrIntent.Initialize -> initialize(intent)
+            is GrantLocalNetworkPermission -> requestLocalNetworkPermission()
+            is SkipLocalNetworkPermission -> skipLocalNetworkPermission()
+            is LocalNetworkPermissionResolved -> localNetworkPermissionResolved(intent)
         }
     }
 
@@ -164,6 +177,7 @@ internal class ScanQrViewModel(
         updateViewState { copy(showProgress = true) }
         val failureAction = { emitSideEffect(NavigateToSummary(ResultStatus.Failure(""))) }
         try {
+            ensureLocalNetworkPermission(accountKitPage.content.accountKitUrl)
             when (
                 val fileContentResult =
                     fetchFileAsStringUseCase.execute(
@@ -201,6 +215,7 @@ internal class ScanQrViewModel(
         val userExistsResult = checkAccountExistsUseCase.execute(CheckAccountExistsUseCase.Input(userId.toString()))
         if (userExistsResult.exist) {
             currentPage = totalPages - 1
+            ensureLocalNetworkPermission(serverDomain)
             updateTransferAlreadyLinked(currentPage)
         } else if (!httpsVerifier.isHttps(firstPage.content.domain)) {
             emitSideEffect(NavigateToSummary(ResultStatus.HttpNotSupported()))
@@ -214,6 +229,7 @@ internal class ScanQrViewModel(
                         tooltipMessage = ScanQrState.TooltipMessage.KEEP_GOING,
                     )
                 }
+                ensureLocalNetworkPermission(serverDomain)
                 saveAccountDetails(userId.toString(), firstPage.content.domain)
                 updateTransfer(pageNumber = firstPage.reservedBytesDto.page + 1)
             }
@@ -279,15 +295,8 @@ internal class ScanQrViewModel(
                     // ignoring
                 } else {
                     when (val incomplete = response.incomplete) {
-                        is DomainResult.Incomplete.Error if incomplete.reason == TIMEOUT ->
-                            updateViewState {
-                                copy(
-                                    showServerNotReachableDialog = true,
-                                    serverDomain = serverDomain,
-                                )
-                            }
-                        is DomainResult.Incomplete.Error if incomplete.reason == OFFLINE ->
-                            emitSideEffect(NavigateToSummary(ResultStatus.NoNetwork()))
+                        is DomainResult.Incomplete.Error if incomplete.reason == TIMEOUT -> showServerNotReachable()
+                        is DomainResult.Incomplete.Error if incomplete.reason == OFFLINE -> handleNoNetwork()
                         else -> emitSideEffect(ScanQrSideEffect.ShowToast(ToastType.UPDATE_TRANSFER_ERROR))
                     }
                 }
@@ -338,6 +347,58 @@ internal class ScanQrViewModel(
                 serverId = serverId,
             ),
         )
+    }
+
+    private suspend fun ensureLocalNetworkPermission(serverUrl: String) {
+        if (!localNetworkPermissionInteractor.shouldAskForPermission(serverUrl)) {
+            return
+        }
+        Timber.d("Local network permission is required to reach the server; asking before the transfer")
+        val permissionRequest = CompletableDeferred<Unit>()
+        localNetworkPermissionRequest = permissionRequest
+        updateViewState { copy(showLocalNetworkPermissionDialog = true, serverDomain = serverUrl) }
+        permissionRequest.await()
+        localNetworkPermissionRequest = null
+        Timber.d("Local network permission flow finished; continuing the transfer")
+    }
+
+    private fun requestLocalNetworkPermission() {
+        updateViewState { copy(showLocalNetworkPermissionDialog = false, showServerNotReachableDialog = false) }
+        emitSideEffect(RequestLocalNetworkPermission)
+    }
+
+    private fun skipLocalNetworkPermission() {
+        updateViewState { copy(showLocalNetworkPermissionDialog = false) }
+        localNetworkPermissionInteractor.permissionSkipped()
+        localNetworkPermissionRequest?.complete(Unit)
+    }
+
+    private fun localNetworkPermissionResolved(intent: LocalNetworkPermissionResolved) {
+        localNetworkPermissionInteractor.permissionResolved(intent.granted)
+        val pendingRequest = localNetworkPermissionRequest
+        when {
+            pendingRequest != null -> pendingRequest.complete(Unit)
+            !intent.granted && !intent.canAskAgain -> emitSideEffect(NavigateToAppSettings)
+        }
+    }
+
+    private fun showServerNotReachable() {
+        updateViewState {
+            copy(
+                showServerNotReachableDialog = true,
+                serverDomain = this@ScanQrViewModel.serverDomain,
+                canGrantLocalNetworkPermission = localNetworkPermissionInteractor.isPermissionMissing,
+            )
+        }
+    }
+
+    private fun handleNoNetwork() {
+        if (localNetworkPermissionInteractor.isPermissionMissing) {
+            Timber.d("No network while the local network permission is missing; offering to grant it")
+            showServerNotReachable()
+        } else {
+            emitSideEffect(NavigateToSummary(ResultStatus.NoNetwork()))
+        }
     }
 
     private fun injectPredefinedAccount(accountSetupData: AccountSetupDataModel) {

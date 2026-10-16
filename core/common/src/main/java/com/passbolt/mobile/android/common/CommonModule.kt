@@ -6,11 +6,16 @@ import com.passbolt.mobile.android.common.datarefresh.DataRefreshTrackingFlow
 import com.passbolt.mobile.android.common.hash.MessageDigestHash
 import com.passbolt.mobile.android.common.locale.AndroidLocaleProvider
 import com.passbolt.mobile.android.common.locale.LocaleProvider
+import com.passbolt.mobile.android.common.localnetwork.AndroidLocalNetworkPermissionProvider
+import com.passbolt.mobile.android.common.localnetwork.InetAddressLocalNetworkClassifier
+import com.passbolt.mobile.android.common.localnetwork.LocalNetworkClassifier
+import com.passbolt.mobile.android.common.localnetwork.LocalNetworkPermissionProvider
 import com.passbolt.mobile.android.common.time.AndroidTimeProvider
 import com.passbolt.mobile.android.common.time.TimeProvider
 import com.passbolt.mobile.android.common.urimatcher.AutofillUriMatcher
 import com.passbolt.mobile.android.common.usecase.FetchFileAsStringUseCase
 import org.koin.android.ext.koin.androidApplication
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -52,4 +57,11 @@ val commonModule =
         singleOf(::CoroutineTimerFactory) bind TimerFactory::class
         singleOf(::DataRefreshTrackingFlow)
         singleOf(::AutofillUriMatcher)
+        single<LocalNetworkClassifier> { InetAddressLocalNetworkClassifier(coroutineLaunchContext = get()) }
+        single<LocalNetworkPermissionProvider> {
+            AndroidLocalNetworkPermissionProvider(
+                appContext = androidContext(),
+                localNetworkClassifier = get(),
+            )
+        }
     }

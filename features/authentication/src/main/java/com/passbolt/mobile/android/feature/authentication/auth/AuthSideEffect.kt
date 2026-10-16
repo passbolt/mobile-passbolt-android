@@ -29,6 +29,10 @@ sealed interface AuthSideEffect {
 
     data object HideKeyboard : AuthSideEffect
 
+    data object RequestLocalNetworkPermission : AuthSideEffect
+
+    data object NavigateToAppSettings : AuthSideEffect
+
     data object FinishAffinity : AuthSideEffect
 
     data class NavigateToMfa(

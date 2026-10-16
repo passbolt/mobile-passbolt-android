@@ -1,8 +1,11 @@
 package com.passbolt.mobile.android.feature.authentication.auth
 
+import android.Manifest.permission.ACCESS_LOCAL_NETWORK
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -61,6 +64,7 @@ import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNa
 import com.passbolt.mobile.android.core.navigation.compose.keys.LogsNavigationKey.Logs
 import com.passbolt.mobile.android.core.ui.button.PrimaryButton
 import com.passbolt.mobile.android.core.ui.circularimage.CircularProfileImage
+import com.passbolt.mobile.android.core.ui.dialogs.LocalNetworkPermissionRationaleDialog
 import com.passbolt.mobile.android.core.ui.dialogs.RootWarningAlertDialog
 import com.passbolt.mobile.android.core.ui.dialogs.ServerNotReachableDialog
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
@@ -79,16 +83,21 @@ import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.Dismis
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.DismissServerNotReachable
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.ForgotPassword
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.GoBack
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.GrantLocalNetworkPermission
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.LocalNetworkPermissionResolved
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.OpenHelpMenu
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.PassphraseInputChanged
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.SignIn
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.SkipLocalNetworkPermission
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.AuthSuccess
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.HideKeyboard
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.LaunchBiometricPrompt
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateBack
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToAccountList
+import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToAppSettings
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToLogs
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToMfa
+import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.RequestLocalNetworkPermission
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.ShowErrorSnackbar
 import com.passbolt.mobile.android.feature.authentication.auth.AuthState.RefreshAuthReason.PASSPHRASE
 import com.passbolt.mobile.android.feature.authentication.auth.AuthState.RefreshAuthReason.SESSION
@@ -124,6 +133,15 @@ internal fun AuthScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val localNetworkPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            viewModel.onIntent(
+                LocalNetworkPermissionResolved(
+                    granted = isGranted,
+                    canAskAgain = activity?.shouldShowRequestPermissionRationale(ACCESS_LOCAL_NETWORK) ?: true,
+                ),
+            )
+        }
 
     BackHandler {
         viewModel.onIntent(GoBack)
@@ -192,6 +210,8 @@ internal fun AuthScreen(
                 )
             }
             is HideKeyboard -> focusManager.clearFocus()
+            is RequestLocalNetworkPermission -> localNetworkPermissionLauncher.launch(ACCESS_LOCAL_NETWORK)
+            is NavigateToAppSettings -> navigator.openAppOsSettings(context)
             is AuthSideEffect.FinishAffinity -> navigator.finishAffinity(activity)
             is NavigateToMfa -> {
                 val key =
@@ -446,6 +466,15 @@ fun AuthScreen(
         isVisible = state.showServerNotReachable,
         domain = state.serverNotReachableDomain,
         onDismiss = { onIntent(DismissServerNotReachable) },
+        canGrantLocalNetworkPermission = state.canGrantLocalNetworkPermission,
+        onGrantLocalNetworkPermission = { onIntent(GrantLocalNetworkPermission) },
+    )
+
+    LocalNetworkPermissionRationaleDialog(
+        isVisible = state.showLocalNetworkPermissionDialog,
+        domain = state.accountData.domain,
+        onContinue = { onIntent(GrantLocalNetworkPermission) },
+        onNotNow = { onIntent(SkipLocalNetworkPermission) },
     )
 
     RootWarningAlertDialog(

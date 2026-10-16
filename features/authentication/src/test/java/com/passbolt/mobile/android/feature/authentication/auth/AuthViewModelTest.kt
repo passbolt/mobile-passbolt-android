@@ -2,30 +2,13 @@ package com.passbolt.mobile.android.feature.authentication.auth
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.passbolt.mobile.android.common.usecase.UserIdInput
-import com.passbolt.mobile.android.core.idlingresource.SignInIdlingResource
-import com.passbolt.mobile.android.core.mvp.authentication.MfaProvidersHandler
 import com.passbolt.mobile.android.core.navigation.ActivityIntents.AuthConfig
 import com.passbolt.mobile.android.core.navigation.AppContext
 import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCache
 import com.passbolt.mobile.android.core.passphrasememorycache.PotentialPassphrase
-import com.passbolt.mobile.android.core.security.rootdetection.RootDetector
-import com.passbolt.mobile.android.core.security.runtimeauth.RuntimeAuthenticatedFlag
-import com.passbolt.mobile.android.domain.accounts.AuthenticatedAccountFlow
-import com.passbolt.mobile.android.domain.accounts.usecase.GetAccountDataUseCase
-import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
-import com.passbolt.mobile.android.domain.accounts.usecase.SaveSelectedAccountUseCase
-import com.passbolt.mobile.android.domain.accounts.usecase.SaveServerFingerprintUseCase
 import com.passbolt.mobile.android.domain.auth.model.ServerSignOutStatus
 import com.passbolt.mobile.android.domain.auth.usecase.GetPassphraseUseCase
 import com.passbolt.mobile.android.domain.auth.usecase.SaveMfaTokenUseCase
-import com.passbolt.mobile.android.domain.auth.usecase.SaveSessionUseCase
-import com.passbolt.mobile.android.domain.inappreview.usecase.InAppReviewInteractor
-import com.passbolt.mobile.android.domain.preferences.PreferencesDefaults
-import com.passbolt.mobile.android.domain.preferences.usecase.GetGlobalPreferencesUseCase
-import com.passbolt.mobile.android.domain.privatekey.model.PrivateKey
-import com.passbolt.mobile.android.domain.privatekey.usecase.GetPrivateKeyUseCase
-import com.passbolt.mobile.android.encryptedstorage.biometric.BiometricCipher
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.BiometricAuthenticationError
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.BiometricAuthenticationSuccess
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.ConnectToExistingAccount
@@ -47,17 +30,11 @@ import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.Sn
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.SnackbarErrorType.WRONG_PASSPHRASE
 import com.passbolt.mobile.android.feature.authentication.auth.AuthState.RefreshAuthReason.PASSPHRASE
 import com.passbolt.mobile.android.feature.authentication.auth.AuthState.RefreshAuthReason.SESSION
-import com.passbolt.mobile.android.feature.authentication.auth.challenge.MfaStatusProvider
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.BiometryInteractor
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.PostSignInActionsInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.ServerKeysWarmup
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignInVerifyInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignOutUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.VerifyPassphraseUseCase
 import com.passbolt.mobile.android.ui.BiometricAuthError
-import com.passbolt.mobile.android.ui.GlobalPreferencesUiModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.drop
@@ -70,10 +47,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.logger.Level
-import org.koin.core.module.dsl.factoryOf
-import org.koin.core.module.dsl.singleOf
 import org.koin.core.parameter.parametersOf
-import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.KoinTestRule
 import org.koin.test.get
@@ -95,73 +69,7 @@ class AuthViewModelTest : KoinTest {
     val koinTestRule =
         KoinTestRule.create {
             printLogger(Level.ERROR)
-            modules(
-                module {
-                    single { mock<GetAccountDataUseCase>() }
-                    single { mock<GetPrivateKeyUseCase>() }
-                    single { mock<VerifyPassphraseUseCase>() }
-                    single { mock<BiometricCipher>() }
-                    single { mock<GetPassphraseUseCase>() }
-                    single { mock<PassphraseMemoryCache>() }
-                    single { mock<RootDetector>() }
-                    single { mock<BiometryInteractor>() }
-                    single { mock<GetGlobalPreferencesUseCase>() }
-                    single { mock<SaveSessionUseCase>() }
-                    single { mock<SaveMfaTokenUseCase>() }
-                    single { mock<SaveSelectedAccountUseCase>() }
-                    single {
-                        AuthenticatedAccountFlow(
-                            mock<GetSelectedAccountUseCase> {
-                                on { execute(Unit) } doReturn GetSelectedAccountUseCase.Output(null)
-                            },
-                        )
-                    }
-                    single { mock<SignOutUseCase>() }
-                    single { mock<SaveServerFingerprintUseCase>() }
-                    single { mock<MfaStatusProvider>() }
-                    single { mock<GetAndVerifyServerKeysAndTimeInteractor>() }
-                    single { mock<SignInVerifyInteractor>() }
-                    single { mock<InAppReviewInteractor>() }
-                    single { mock<PostSignInActionsInteractor>() }
-                    single { mock<RefreshSessionUseCase>() }
-                    single { mock<ServerKeysWarmup>() }
-                    single { RuntimeAuthenticatedFlag() }
-                    singleOf(::SignInIdlingResource)
-                    factoryOf(::MfaProvidersHandler)
-                    factory { params ->
-                        AuthViewModel(
-                            authConfig = params.get(),
-                            userId = params.get(),
-                            appContext = params.get(),
-                            getAccountDataUseCase = get(),
-                            getPrivateKeyUseCase = get(),
-                            verifyPassphraseUseCase = get(),
-                            biometricCipher = get(),
-                            getPassphraseUseCase = get(),
-                            passphraseMemoryCache = get(),
-                            rootDetector = get(),
-                            biometryInteractor = get(),
-                            getGlobalPreferencesUseCase = get(),
-                            runtimeAuthenticatedFlag = get(),
-                            saveSessionUseCase = get(),
-                            saveMfaTokenUseCase = get(),
-                            saveSelectedAccountUseCase = get(),
-                            authenticatedAccountFlow = get(),
-                            signOutUseCase = get(),
-                            saveServerFingerprintUseCase = get(),
-                            mfaStatusProvider = get(),
-                            getAndVerifyServerKeysInteractor = get(),
-                            signInVerifyInteractor = get(),
-                            inAppReviewInteractor = get(),
-                            signInIdlingResource = get(),
-                            postSignInActionsInteractor = get(),
-                            refreshSessionUseCase = get(),
-                            mfaProvidersHandler = get(),
-                            serverKeysWarmup = get(),
-                        )
-                    }
-                },
-            )
+            modules(testAuthModule)
         }
 
     private val testDispatcher = StandardTestDispatcher()
@@ -171,26 +79,7 @@ class AuthViewModelTest : KoinTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-
-        val getGlobalPreferencesUseCase: GetGlobalPreferencesUseCase = get()
-        whenever(getGlobalPreferencesUseCase.execute(Unit)) doReturn
-            GlobalPreferencesUiModel(
-                areDebugLogsEnabled = false,
-                debugLogFileCreationDateTime = null,
-                debugLogLastAppVersion = null,
-                isHideRootDialogEnabled = true,
-                isAuthRequiredOnEveryEntry = true,
-                apiFetchPageSize = PreferencesDefaults.API_FETCH_PAGE_SIZE,
-                isApiFetchPageSizeManuallySet = false,
-                accessibilityPoliciesConsentGiven = false,
-                deprecatedOsWarningHiddenForSdk = null,
-            )
-
-        val getAccountDataUseCase: GetAccountDataUseCase = get()
-        whenever(getAccountDataUseCase.execute(UserIdInput(USER_ID))) doReturn accountData
-
-        val getPrivateKeyUseCase: GetPrivateKeyUseCase = get()
-        whenever(getPrivateKeyUseCase.execute(any())) doReturn GetPrivateKeyUseCase.Output(PrivateKey("privateKey"))
+        getKoin().setupDefaultMocks()
     }
 
     @After
@@ -584,6 +473,7 @@ class AuthViewModelTest : KoinTest {
             configsThatWarmUp.forEach { config ->
                 reset(warmup)
                 viewModel = get(parameters = { parametersOf(config, USER_ID, AppContext.APP) })
+                testDispatcher.scheduler.advanceUntilIdle()
                 verify(warmup).warmUp(USER_ID)
             }
         }
@@ -601,6 +491,7 @@ class AuthViewModelTest : KoinTest {
             configsThatSkip.forEach { config ->
                 reset(warmup)
                 viewModel = get(parameters = { parametersOf(config, USER_ID, AppContext.APP) })
+                testDispatcher.scheduler.advanceUntilIdle()
                 verify(warmup, never()).warmUp(any())
             }
         }
@@ -646,21 +537,8 @@ class AuthViewModelTest : KoinTest {
         }
 
     private companion object {
-        const val USER_ID = "test-user-id"
         const val MFA_HEADER = "passbolt_mfa=test-mfa-token"
         const val TYPED_PASSPHRASE = "typed-passphrase"
         const val BIOMETRIC_PASSPHRASE = "biometric-passphrase"
-
-        private val accountData =
-            GetAccountDataUseCase.Output(
-                firstName = "First",
-                lastName = "Last",
-                email = "test@passbolt.com",
-                avatarUrl = "https://avatar.url",
-                url = "https://passbolt.com",
-                serverId = "server-id",
-                label = "Test User",
-                role = "user",
-            )
     }
 }

@@ -36,6 +36,10 @@ internal sealed interface ScanQrSideEffect {
 
     data object NavigateToLogs : ScanQrSideEffect
 
+    data object RequestLocalNetworkPermission : ScanQrSideEffect
+
+    data object NavigateToAppSettings : ScanQrSideEffect
+
     data class ShowToast(
         val type: ToastType,
     ) : ScanQrSideEffect

@@ -46,21 +46,27 @@ import com.passbolt.mobile.android.domain.privatekey.usecase.SavePrivateKeyUseCa
 import com.passbolt.mobile.android.dto.response.qrcode.AccountKitPageDto
 import com.passbolt.mobile.android.dto.response.qrcode.QrFirstPageDto
 import com.passbolt.mobile.android.dto.response.qrcode.ReservedBytesDto
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.LocalNetworkPermissionInteractor
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.AccessLogs
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.ConfirmSetupLeave
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissHelpMenu
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissServerNotReachable
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissSetupLeave
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GoBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GrantLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.ImportProfileManually
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.Initialize
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.LocalNetworkPermissionResolved
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.OpenHelpMenu
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SelectedAccountKit
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SkipLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.StartCameraError
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToAppSettings
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToImportProfile
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToLogs
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToSummary
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.RequestLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.ShowToast
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrState.TooltipMessage.CAMERA_ERROR
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrState.TooltipMessage.CENTER_CAMERA_ON_BARCODE
@@ -86,6 +92,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -106,6 +114,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -133,6 +142,7 @@ class ScanQrViewModelTest : KoinTest {
                         single { mock<AccountsInteractor>() }
                         single { mock<AccountKitParser>() }
                         single { mock<FetchFileAsStringUseCase>() }
+                        single { mock<LocalNetworkPermissionInteractor>() }
                         factoryOf(::ScanQrViewModel)
                     },
                 ),
@@ -150,6 +160,11 @@ class ScanQrViewModelTest : KoinTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         whenever(mockScanQrParser.parseResultFlow) doReturn parseResultFlow
+
+        val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor = get()
+        localNetworkPermissionInteractor.stub {
+            onBlocking { shouldAskForPermission(any()) } doReturn false
+        }
     }
 
     @After
@@ -891,6 +906,184 @@ class ScanQrViewModelTest : KoinTest {
                 assertIs<Failure>(effect.status)
             }
         }
+
+    @Test
+    fun `first page scan shows the local network permission dialog before contacting a local server`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.viewState.filter { it.showLocalNetworkPermissionDialog }.test {
+                backgroundScope.launch {
+                    parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+                }
+
+                assertThat(awaitItem().serverDomain).isEqualTo(FIRST_PAGE_CONTENT.domain)
+                verify(updateTransferUseCase, never()).execute(any())
+            }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(GrantLocalNetworkPermission)
+                assertIs<RequestLocalNetworkPermission>(awaitItem())
+                verify(updateTransferUseCase, never()).execute(any())
+
+                viewModel.onIntent(LocalNetworkPermissionResolved(granted = true, canAskAgain = false))
+                testScheduler.advanceUntilIdle()
+                verify(updateTransferUseCase).execute(any())
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `not now continues the transfer without the local network permission`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+            val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor = get()
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.viewState.filter { it.showLocalNetworkPermissionDialog }.test {
+                backgroundScope.launch {
+                    parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+                }
+                awaitItem()
+            }
+
+            viewModel.onIntent(SkipLocalNetworkPermission)
+            testScheduler.advanceUntilIdle()
+
+            assertThat(viewModel.viewState.value.showLocalNetworkPermissionDialog).isFalse()
+            verify(localNetworkPermissionInteractor).permissionSkipped()
+            verify(updateTransferUseCase).execute(any())
+        }
+
+    @Test
+    fun `local network permission dialog is skipped when the interactor does not ask`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionMissingButNotAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+
+            parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+            testScheduler.advanceUntilIdle()
+
+            assertThat(viewModel.viewState.value.showLocalNetworkPermissionDialog).isFalse()
+            verify(updateTransferUseCase).execute(any())
+        }
+
+    @Test
+    fun `update transfer failure with server not reachable offers granting the local network permission when missing`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionMissingButNotAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+            whenever(updateTransferUseCase.execute(any())) doReturn
+                UpdateTransferUseCase.Output.Failure(DomainResult.Incomplete.Error(TIMEOUT, null))
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.viewState.filter { it.showServerNotReachableDialog }.test {
+                parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+
+                val state = awaitItem()
+                assertThat(state.canGrantLocalNetworkPermission).isTrue()
+                assertThat(state.serverDomain).isEqualTo(FIRST_PAGE_CONTENT.domain)
+            }
+        }
+
+    @Test
+    fun `update transfer failure with no network shows the server not reachable dialog when the local network permission is missing`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionMissingButNotAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+            whenever(updateTransferUseCase.execute(any())) doReturn
+                UpdateTransferUseCase.Output.Failure(DomainResult.Incomplete.Error(OFFLINE, null))
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.viewState.filter { it.showServerNotReachableDialog }.test {
+                parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+
+                assertThat(awaitItem().canGrantLocalNetworkPermission).isTrue()
+            }
+        }
+
+    @Test
+    fun `granting from the server not reachable dialog requests the permission and opens settings when it cannot be asked again`() =
+        runTest {
+            stubFirstPageTransfer()
+            stubLocalNetworkPermissionMissingButNotAsked()
+            val updateTransferUseCase: UpdateTransferUseCase = get()
+            whenever(updateTransferUseCase.execute(any())) doReturn
+                UpdateTransferUseCase.Output.Failure(DomainResult.Incomplete.Error(TIMEOUT, null))
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(barcodeScanFlow = barcodeScanFlow, accountSetupDataModel = null))
+            testScheduler.advanceUntilIdle()
+            viewModel.viewState.filter { it.showServerNotReachableDialog }.test {
+                parseResultFlow.emit(FirstPage(FIRST_PAGE_RESERVED_BYTES_DTO, FIRST_PAGE_CONTENT))
+                awaitItem()
+            }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(GrantLocalNetworkPermission)
+                assertIs<RequestLocalNetworkPermission>(awaitItem())
+                assertThat(viewModel.viewState.value.showServerNotReachableDialog).isFalse()
+
+                viewModel.onIntent(LocalNetworkPermissionResolved(granted = false, canAskAgain = false))
+                assertIs<NavigateToAppSettings>(awaitItem())
+            }
+        }
+
+    private suspend fun stubFirstPageTransfer() {
+        val uuidProvider: UuidProvider = get()
+        val checkAccountExistsUseCase: CheckAccountExistsUseCase = get()
+        val httpsVerifier: HttpsVerifier = get()
+        val updateTransferUseCase: UpdateTransferUseCase = get()
+
+        whenever(uuidProvider.get()) doReturn NEW_USER_ID
+        whenever(checkAccountExistsUseCase.execute(any())) doReturn CheckAccountExistsUseCase.Output(false)
+        whenever(httpsVerifier.isHttps(any())) doReturn true
+        whenever(updateTransferUseCase.execute(any())) doReturn
+            UpdateTransferUseCase.Output.Success(
+                UpdateTransferUiModel(TEST_TRANSFER_ID.toString(), null, null, null, null),
+            )
+    }
+
+    private fun stubLocalNetworkPermissionAsked() {
+        val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor = get()
+        localNetworkPermissionInteractor.stub {
+            onBlocking { shouldAskForPermission(any()) } doReturn true
+            on { isPermissionMissing } doReturn true
+        }
+    }
+
+    private fun stubLocalNetworkPermissionMissingButNotAsked() {
+        val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor = get()
+        localNetworkPermissionInteractor.stub {
+            onBlocking { shouldAskForPermission(any()) } doReturn false
+            on { isPermissionMissing } doReturn true
+        }
+    }
 
     private companion object {
         private const val TOTAL_PAGES = 10

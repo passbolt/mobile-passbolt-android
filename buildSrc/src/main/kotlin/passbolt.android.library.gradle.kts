@@ -32,7 +32,7 @@ extensions.configure<LibraryExtension> {
                 create("pixel5@targetSdk") {
                     device = "Pixel 5"
                     apiLevel = androidConfig.targetSdk
-                    systemImageSource = "aosp"
+                    systemImageSource = "google"
                 }
             }
         }

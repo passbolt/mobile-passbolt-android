@@ -35,6 +35,8 @@ data class ScanQrState(
     val serverDomain: String = "",
     val showProgress: Boolean = false,
     val scanErrorMessage: String? = null,
+    val showLocalNetworkPermissionDialog: Boolean = false,
+    val canGrantLocalNetworkPermission: Boolean = false,
 ) {
     val scanProgress: Float
         get() = if (totalPages > 0) currentPage.toFloat() / totalPages.toFloat() else 0f

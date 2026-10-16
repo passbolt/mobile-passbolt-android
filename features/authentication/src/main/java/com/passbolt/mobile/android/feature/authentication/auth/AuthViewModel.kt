@@ -49,6 +49,8 @@ import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.Dismis
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.DismissServerNotReachable
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.ForgotPassword
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.GoBack
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.GrantLocalNetworkPermission
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.LocalNetworkPermissionResolved
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.MfaSucceeded
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.OpenHelpMenu
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.PassphraseInputChanged
@@ -57,14 +59,17 @@ import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.Retry
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.RootedDeviceAcknowledged
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.SignIn
 import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.SignOut
+import com.passbolt.mobile.android.feature.authentication.auth.AuthIntent.SkipLocalNetworkPermission
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.AuthSuccess
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.FinishAffinity
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.HideKeyboard
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.LaunchBiometricPrompt
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateBack
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToAccountList
+import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToAppSettings
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToLogs
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.NavigateToMfa
+import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.RequestLocalNetworkPermission
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.ShowErrorSnackbar
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.SnackbarErrorType.AUTHENTICATION_ERROR
 import com.passbolt.mobile.android.feature.authentication.auth.AuthSideEffect.SnackbarErrorType.BIOMETRIC_CHANGED
@@ -92,6 +97,7 @@ import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVer
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor.Error.IncorrectServerFingerprint
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor.Error.ServerNotReachable
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor.Error.TimeIsOutOfSync
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.LocalNetworkPermissionInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.PostSignInActionsInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.PostSignInActionsInteractor.Error.ConfigurationFetchError
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
@@ -153,6 +159,7 @@ class AuthViewModel(
     private val refreshSessionUseCase: RefreshSessionUseCase,
     private val mfaProvidersHandler: MfaProvidersHandler,
     private val serverKeysWarmup: ServerKeysWarmup,
+    private val localNetworkPermissionInteractor: LocalNetworkPermissionInteractor,
 ) : SideEffectViewModel<AuthState, AuthSideEffect>(
         AuthState(
             authReason = mapAuthReason(authConfig),
@@ -169,16 +176,53 @@ class AuthViewModel(
      */
     private var passphrase: ByteArray = ByteArray(0)
 
+    private val isServerContactExpected: Boolean
+        get() = authConfig !is RefreshPassphrase && authConfig !is Mfa
+
+    private var isAuthenticationStarted = false
+
     init {
-        loadAccountData()
+        launch {
+            val account = getAccountDataUseCase.execute(UserIdInput(userId))
+            showAccountData(account)
+            if (isServerContactExpected && localNetworkPermissionInteractor.shouldAskForPermission(account.url)) {
+                Timber.d("Local network permission is required to reach the server; asking before authentication")
+                updateViewState { copy(showLocalNetworkPermissionDialog = true) }
+            } else {
+                startAuthentication()
+            }
+        }
+    }
+
+    private fun requestLocalNetworkPermission() {
+        updateViewState { copy(showLocalNetworkPermissionDialog = false, showServerNotReachable = false) }
+        emitSideEffect(RequestLocalNetworkPermission)
+    }
+
+    private fun skipLocalNetworkPermission() {
+        updateViewState { copy(showLocalNetworkPermissionDialog = false) }
+        localNetworkPermissionInteractor.permissionSkipped()
+        startAuthentication()
+    }
+
+    private fun localNetworkPermissionResolved(intent: LocalNetworkPermissionResolved) {
+        localNetworkPermissionInteractor.permissionResolved(intent.granted)
+        when {
+            !isAuthenticationStarted -> startAuthentication()
+            intent.granted -> warmUpServerKeysIfNeeded()
+            !intent.canAskAgain -> emitSideEffect(NavigateToAppSettings)
+        }
+    }
+
+    private fun startAuthentication() {
+        isAuthenticationStarted = true
         checkRootAndBiometry()
         warmUpServerKeysIfNeeded()
     }
 
     private fun warmUpServerKeysIfNeeded() {
-        when (authConfig) {
-            is RefreshPassphrase, is Mfa -> Unit
-            else -> serverKeysWarmup.warmUp(userId)
+        if (isServerContactExpected) {
+            serverKeysWarmup.warmUp(userId)
         }
     }
 
@@ -227,28 +271,27 @@ class AuthViewModel(
                 updateViewState { copy(showServerFingerprintChanged = false) }
                 emitSideEffect(FinishAffinity)
             }
+            is GrantLocalNetworkPermission -> requestLocalNetworkPermission()
+            is SkipLocalNetworkPermission -> skipLocalNetworkPermission()
+            is LocalNetworkPermissionResolved -> localNetworkPermissionResolved(intent)
         }
     }
 
-    private fun loadAccountData() {
-        launch {
-            getAccountDataUseCase.execute(UserIdInput(userId)).let { account ->
-                updateViewState {
-                    copy(
-                        accountData =
-                            AuthState.AccountData(
-                                label =
-                                    account.label ?: AccountModelMapper.defaultLabel(
-                                        account.firstName,
-                                        account.lastName,
-                                    ),
-                                domain = account.url,
-                                email = account.email,
-                                avatarUrl = account.avatarUrl,
+    private fun showAccountData(account: GetAccountDataUseCase.Output) {
+        updateViewState {
+            copy(
+                accountData =
+                    AuthState.AccountData(
+                        label =
+                            account.label ?: AccountModelMapper.defaultLabel(
+                                account.firstName,
+                                account.lastName,
                             ),
-                    )
-                }
-            }
+                        domain = account.url,
+                        email = account.email,
+                        avatarUrl = account.avatarUrl,
+                    ),
+            )
         }
     }
 
@@ -392,14 +435,8 @@ class AuthViewModel(
                                     )
                                 }
                             }
-                            is ServerNotReachable -> {
-                                updateViewState {
-                                    copy(showServerNotReachable = true, serverNotReachableDomain = it.serverUrl)
-                                }
-                            }
-                            is ServerKeysNoNetwork -> {
-                                emitSideEffect(ShowErrorSnackbar(CONNECTION_FAILURE))
-                            }
+                            is ServerNotReachable -> showServerNotReachable(it.serverUrl)
+                            is ServerKeysNoNetwork -> handleNoNetwork()
                             is TimeIsOutOfSync -> {
                                 emitSideEffect(ShowErrorSnackbar(TIME_OUT_OF_SYNC))
                             }
@@ -475,11 +512,29 @@ class AuthViewModel(
             is ChallengeDecryptionError -> emitSideEffect(ShowErrorSnackbar(DECRYPTION_ERROR, error.message))
             ServerSignatureInvalid -> emitSideEffect(ShowErrorSnackbar(SERVER_SIGNATURE_INVALID))
             is ChallengeVerificationError -> handleChallengeVerificationError(error.type)
-            is NoNetwork -> emitSideEffect(ShowErrorSnackbar(CONNECTION_FAILURE))
-            is SignInServerNotReachable ->
-                updateViewState { copy(showServerNotReachable = true, serverNotReachableDomain = error.serverUrl) }
+            is NoNetwork -> handleNoNetwork()
+            is SignInServerNotReachable -> showServerNotReachable(error.serverUrl)
             is IncorrectPassphrase -> emitSideEffect(ShowErrorSnackbar(WRONG_PASSPHRASE))
             is SignInFailure -> emitSideEffect(ShowErrorSnackbar(AUTHENTICATION_ERROR, error.message))
+        }
+    }
+
+    private fun showServerNotReachable(serverUrl: String) {
+        updateViewState {
+            copy(
+                showServerNotReachable = true,
+                serverNotReachableDomain = serverUrl,
+                canGrantLocalNetworkPermission = localNetworkPermissionInteractor.isPermissionMissing,
+            )
+        }
+    }
+
+    private fun handleNoNetwork() {
+        if (localNetworkPermissionInteractor.isPermissionMissing) {
+            Timber.d("No network while the local network permission is missing; offering to grant it")
+            showServerNotReachable(viewState.value.accountData.domain)
+        } else {
+            emitSideEffect(ShowErrorSnackbar(CONNECTION_FAILURE))
         }
     }
 
