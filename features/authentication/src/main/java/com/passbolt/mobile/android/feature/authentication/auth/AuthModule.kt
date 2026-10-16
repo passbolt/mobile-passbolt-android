@@ -12,6 +12,7 @@ import com.passbolt.mobile.android.feature.authentication.auth.usecase.BiometryI
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GopenPgpTimeUpdater
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.LocalNetworkPermissionInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.PostSignInActionsInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RemoveAllAccountDataUseCase
@@ -60,11 +61,13 @@ fun Module.authModule() {
             refreshSessionUseCase = get(),
             mfaProvidersHandler = get(),
             serverKeysWarmup = get(),
+            localNetworkPermissionInteractor = get(),
         )
     }
 
     factoryOf(::MfaStatusProvider)
     factoryOf(::MfaProvidersHandler)
+    factoryOf(::LocalNetworkPermissionInteractor)
 
     singleOf(::SignInUseCase)
     singleOf(::ChallengeProvider)

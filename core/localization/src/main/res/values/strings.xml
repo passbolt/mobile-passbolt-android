@@ -117,6 +117,13 @@
     <string name="dialog_server_not_reachable_title">Server was not reachable!</string>
     <string name="dialog_server_not_reachable_message">%s cannot be reached. Please try again</string>
     <string name="dialog_server_not_reachable_got_it">Got it</string>
+    <string name="dialog_server_not_reachable_local_network_hint">Passbolt is not allowed to access your local network, which is required to connect to this server.</string>
+    <string name="dialog_server_not_reachable_grant_permission">Grant permission</string>
+
+    <string name="local_network_permission_dialog_title">Local network access</string>
+    <string name="local_network_permission_dialog_message">%s appears to be on your local network. Android requires Passbolt to have the local network permission to connect to it.</string>
+    <string name="local_network_permission_dialog_continue">Continue</string>
+    <string name="local_network_permission_dialog_not_now">Not now</string>
 
     <string name="password_strength_empty">Password strength</string>
     <string name="password_strength_very_weak">Very weak</string>

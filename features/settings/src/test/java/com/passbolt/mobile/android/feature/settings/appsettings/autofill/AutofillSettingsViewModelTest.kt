@@ -226,6 +226,7 @@ class AutofillSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel = get()
@@ -262,6 +263,7 @@ class AutofillSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = false,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel = get()
