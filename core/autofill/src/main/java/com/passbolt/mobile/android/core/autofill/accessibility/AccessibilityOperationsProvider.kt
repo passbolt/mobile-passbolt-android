@@ -44,11 +44,11 @@ class AccessibilityOperationsProvider(
 ) {
     fun fillNode(
         node: AccessibilityNodeInfo,
-        value: String,
+        value: ByteArray,
     ) {
         val bundle =
             Bundle().apply {
-                putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, String(value))
             }
         node.performAction(ACTION_SET_TEXT, bundle)
     }
@@ -99,15 +99,12 @@ class AccessibilityOperationsProvider(
     }
 
     fun needToAutofill(
-        lastFill: AccessibilityCommunicator.LastFill?,
+        pendingFillUriString: String?,
         currentUriString: String?,
     ): Boolean {
-        if (lastFill == null) {
-            return false
-        }
-        val lastHost = lastFill.uri?.toUri()?.host
+        val pendingHost = pendingFillUriString?.toUri()?.host
         val currentHost = currentUriString?.toUri()?.host
-        return lastHost != null && lastHost == currentHost
+        return pendingHost != null && pendingHost == currentHost
     }
 
     fun getUri(root: AccessibilityNodeInfo): String? {

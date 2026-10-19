@@ -24,14 +24,18 @@
 package com.passbolt.mobile.android.feature.autofill.resources.datasetstrategy
 
 import com.google.common.truth.Truth.assertThat
+import com.passbolt.mobile.android.common.time.TimeProvider
+import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
 import com.passbolt.mobile.android.core.autofill.accessibility.AccessibilityCommunicator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReturnAccessibilityDatasetTest {
     private val autofillCallback = mock<AutofillCallback>()
-    private val accessibilityCommunicator = AccessibilityCommunicator()
+    private val accessibilityCommunicator = AccessibilityCommunicator(TestCoroutineLaunchContext(), mock<TimeProvider>())
     private val strategy = ReturnAccessibilityDataset(autofillCallback, accessibilityCommunicator)
 
     @Test
@@ -46,12 +50,8 @@ class ReturnAccessibilityDatasetTest {
 
         strategy.returnDataset(payload)
 
-        val lastFill = accessibilityCommunicator.lastFill
-        assertThat(lastFill).isNotNull()
-        assertThat(lastFill!!.username).isEqualTo("alice")
-        assertThat(lastFill.password).isEqualTo("s3cret")
-        assertThat(lastFill.totpCode).isNull()
-        assertThat(lastFill.uri).isEqualTo("https://example.com")
+        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+        assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", null, "https://example.com"))
         verify(autofillCallback).finishAutofill()
     }
 
@@ -67,12 +67,8 @@ class ReturnAccessibilityDatasetTest {
 
         strategy.returnDataset(payload)
 
-        val lastFill = accessibilityCommunicator.lastFill
-        assertThat(lastFill).isNotNull()
-        assertThat(lastFill!!.username).isNull()
-        assertThat(lastFill.password).isNull()
-        assertThat(lastFill.totpCode).isEqualTo("123456")
-        assertThat(lastFill.uri).isEqualTo("https://example.com")
+        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+        assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", "https://example.com"))
         verify(autofillCallback).finishAutofill()
     }
 
@@ -88,12 +84,8 @@ class ReturnAccessibilityDatasetTest {
 
         strategy.returnDataset(payload)
 
-        val lastFill = accessibilityCommunicator.lastFill
-        assertThat(lastFill).isNotNull()
-        assertThat(lastFill!!.username).isEqualTo("alice")
-        assertThat(lastFill.password).isEqualTo("s3cret")
-        assertThat(lastFill.totpCode).isEqualTo("123456")
-        assertThat(lastFill.uri).isEqualTo("https://example.com")
+        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+        assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", "123456", "https://example.com"))
         verify(autofillCallback).finishAutofill()
     }
 
@@ -109,7 +101,22 @@ class ReturnAccessibilityDatasetTest {
 
         strategy.returnDataset(payload)
 
-        val lastFill = accessibilityCommunicator.lastFill
-        assertThat(lastFill?.uri).isNull()
+        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+        assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", null))
     }
+
+    private fun AccessibilityCommunicator.PendingFill.snapshot() =
+        Snapshot(
+            username = username?.let { String(it) },
+            password = password?.let { String(it) },
+            totpCode = totpCode?.let { String(it) },
+            uri = uri,
+        )
+
+    private data class Snapshot(
+        val username: String?,
+        val password: String?,
+        val totpCode: String?,
+        val uri: String?,
+    )
 }
