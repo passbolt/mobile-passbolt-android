@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":architecture"))
     implementation(project(":common"))
     implementation(project(":coreui"))
     implementation(project(":localization"))

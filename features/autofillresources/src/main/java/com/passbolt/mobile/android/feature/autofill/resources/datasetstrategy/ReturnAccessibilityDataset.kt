@@ -7,13 +7,12 @@ class ReturnAccessibilityDataset(
     private val accessibilityCommunicator: AccessibilityCommunicator,
 ) : ReturnAutofillDatasetStrategy {
     override fun returnDataset(payload: AutofillPayload) {
-        accessibilityCommunicator.lastFill =
-            AccessibilityCommunicator.LastFill(
-                username = payload.username,
-                password = payload.password,
-                totpCode = payload.totpCode,
-                uri = payload.uri,
-            )
+        accessibilityCommunicator.set(
+            username = payload.username?.toByteArray(),
+            password = payload.password?.toByteArray(),
+            totpCode = payload.totpCode?.toByteArray(),
+            uri = payload.uri,
+        )
         autofillCallback.finishAutofill()
     }
 }
