@@ -125,6 +125,7 @@ class ResourcesDetailsTest(
                 TestResourceType.PASSWORD_WITH_DESCRIPTION to listOf(CopyItem.COPY_METADATA_DESCRIPTION),
                 TestResourceType.PASSWORD_DESCRIPTION_TOTP to listOf(CopyItem.COPY_METADATA_DESCRIPTION),
                 TestResourceType.SIMPLE_PASSWORD to listOf(CopyItem.COPY_NOTE),
+                TestResourceType.SIMPLE_PASSWORD_DEPRECATED to listOf(CopyItem.COPY_NOTE),
             )
 
         val EXPECTED_CLIPBOARD_VALUES =
