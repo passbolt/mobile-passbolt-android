@@ -49,6 +49,7 @@ val autofillResourcesModule =
         factory {
             RemoteViewsFactory(
                 appContext = androidContext(),
+                coroutineLaunchContext = get(),
             )
         }
         singleOf(::AssistStructureParser)

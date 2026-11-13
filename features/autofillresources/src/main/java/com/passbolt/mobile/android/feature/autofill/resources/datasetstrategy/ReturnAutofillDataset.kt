@@ -21,7 +21,7 @@ class ReturnAutofillDataset(
     private val fillableInputsFinder: FillableInputsFinder,
     private val remoteViewsFactory: RemoteViewsFactory,
 ) : ReturnAutofillDatasetStrategy {
-    override fun returnDataset(payload: AutofillPayload) {
+    override suspend fun returnDataset(payload: AutofillPayload) {
         val parsedStructures = assistStructureParser.parse(autofillCallback.getAutofillStructure())
         val fieldIds = resolveFieldIds(parsedStructures.structures)
 
@@ -55,7 +55,7 @@ class ReturnAutofillDataset(
             totpId = fillableInputsFinder.findStructureForAutofillFields(AutofillField.TOTP, structures)?.id,
         )
 
-    private fun buildFillResponse(
+    private suspend fun buildFillResponse(
         payload: AutofillPayload,
         ids: FieldIds,
     ): FillResponse.Builder {

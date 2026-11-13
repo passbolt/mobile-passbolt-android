@@ -28,6 +28,7 @@ import com.passbolt.mobile.android.common.time.TimeProvider
 import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
 import com.passbolt.mobile.android.core.autofill.accessibility.AccessibilityCommunicator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -39,71 +40,75 @@ class ReturnAccessibilityDatasetTest {
     private val strategy = ReturnAccessibilityDataset(autofillCallback, accessibilityCommunicator)
 
     @Test
-    fun `stashes credentials-only payload and finishes`() {
-        val payload =
-            AutofillPayload(
-                username = "alice",
-                password = "s3cret",
-                totpCode = null,
-                uri = "https://example.com",
-            )
+    fun `stashes credentials-only payload and finishes`() =
+        runTest {
+            val payload =
+                AutofillPayload(
+                    username = "alice",
+                    password = "s3cret",
+                    totpCode = null,
+                    uri = "https://example.com",
+                )
 
-        strategy.returnDataset(payload)
+            strategy.returnDataset(payload)
 
-        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
-        assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", null, "https://example.com"))
-        verify(autofillCallback).finishAutofill()
-    }
-
-    @Test
-    fun `stashes TOTP-only payload and finishes`() {
-        val payload =
-            AutofillPayload(
-                username = null,
-                password = null,
-                totpCode = "123456",
-                uri = "https://example.com",
-            )
-
-        strategy.returnDataset(payload)
-
-        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
-        assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", "https://example.com"))
-        verify(autofillCallback).finishAutofill()
-    }
+            val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+            assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", null, "https://example.com"))
+            verify(autofillCallback).finishAutofill()
+        }
 
     @Test
-    fun `stashes combined payload and finishes`() {
-        val payload =
-            AutofillPayload(
-                username = "alice",
-                password = "s3cret",
-                totpCode = "123456",
-                uri = "https://example.com",
-            )
+    fun `stashes TOTP-only payload and finishes`() =
+        runTest {
+            val payload =
+                AutofillPayload(
+                    username = null,
+                    password = null,
+                    totpCode = "123456",
+                    uri = "https://example.com",
+                )
 
-        strategy.returnDataset(payload)
+            strategy.returnDataset(payload)
 
-        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
-        assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", "123456", "https://example.com"))
-        verify(autofillCallback).finishAutofill()
-    }
+            val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+            assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", "https://example.com"))
+            verify(autofillCallback).finishAutofill()
+        }
 
     @Test
-    fun `forwards null uri from payload`() {
-        val payload =
-            AutofillPayload(
-                username = null,
-                password = null,
-                totpCode = "123456",
-                uri = null,
-            )
+    fun `stashes combined payload and finishes`() =
+        runTest {
+            val payload =
+                AutofillPayload(
+                    username = "alice",
+                    password = "s3cret",
+                    totpCode = "123456",
+                    uri = "https://example.com",
+                )
 
-        strategy.returnDataset(payload)
+            strategy.returnDataset(payload)
 
-        val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
-        assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", null))
-    }
+            val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+            assertThat(pendingFill).isEqualTo(Snapshot("alice", "s3cret", "123456", "https://example.com"))
+            verify(autofillCallback).finishAutofill()
+        }
+
+    @Test
+    fun `forwards null uri from payload`() =
+        runTest {
+            val payload =
+                AutofillPayload(
+                    username = null,
+                    password = null,
+                    totpCode = "123456",
+                    uri = null,
+                )
+
+            strategy.returnDataset(payload)
+
+            val pendingFill = accessibilityCommunicator.withPendingFill { it.snapshot() }
+            assertThat(pendingFill).isEqualTo(Snapshot(null, null, "123456", null))
+        }
 
     private fun AccessibilityCommunicator.PendingFill.snapshot() =
         Snapshot(

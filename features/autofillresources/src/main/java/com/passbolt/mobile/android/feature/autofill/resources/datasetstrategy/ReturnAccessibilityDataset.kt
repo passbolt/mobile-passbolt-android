@@ -6,7 +6,7 @@ class ReturnAccessibilityDataset(
     private val autofillCallback: AutofillCallback,
     private val accessibilityCommunicator: AccessibilityCommunicator,
 ) : ReturnAutofillDatasetStrategy {
-    override fun returnDataset(payload: AutofillPayload) {
+    override suspend fun returnDataset(payload: AutofillPayload) {
         accessibilityCommunicator.set(
             username = payload.username?.toByteArray(),
             password = payload.password?.toByteArray(),
