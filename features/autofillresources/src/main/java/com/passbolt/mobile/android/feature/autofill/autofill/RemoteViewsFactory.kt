@@ -3,7 +3,8 @@ package com.passbolt.mobile.android.feature.autofill.autofill
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.annotation.StringRes
-import kotlinx.coroutines.runBlocking
+import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
+import kotlinx.coroutines.withContext
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 /**
@@ -31,15 +32,16 @@ import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 class RemoteViewsFactory(
     private val appContext: Context,
+    private val coroutineLaunchContext: CoroutineLaunchContext,
 ) {
-    fun getAutofillSelectDropdown(): RemoteViews = createAutofillDropdownWithText(LocalizationR.string.autofill_dropdown_select)
+    suspend fun getAutofillSelectDropdown(): RemoteViews = createAutofillDropdownWithText(LocalizationR.string.autofill_dropdown_select)
 
-    fun getAutofillFillDropdown(): RemoteViews = createAutofillDropdownWithText(LocalizationR.string.autofill_dropdown_fill)
+    suspend fun getAutofillFillDropdown(): RemoteViews = createAutofillDropdownWithText(LocalizationR.string.autofill_dropdown_fill)
 
-    private fun createAutofillDropdownWithText(
+    private suspend fun createAutofillDropdownWithText(
         @StringRes textResId: Int,
     ): RemoteViews =
-        runBlocking {
+        withContext(coroutineLaunchContext.default) {
             composeAutofillDropdownRemoteViews(appContext, textResId)
         }
 }

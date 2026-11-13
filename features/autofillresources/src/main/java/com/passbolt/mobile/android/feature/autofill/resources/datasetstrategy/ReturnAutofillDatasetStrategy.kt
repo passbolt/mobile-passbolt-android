@@ -1,5 +1,5 @@
 package com.passbolt.mobile.android.feature.autofill.resources.datasetstrategy
 
 interface ReturnAutofillDatasetStrategy {
-    fun returnDataset(payload: AutofillPayload)
+    suspend fun returnDataset(payload: AutofillPayload)
 }
