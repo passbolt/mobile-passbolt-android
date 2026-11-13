@@ -1127,7 +1127,7 @@
   {
     "groupId": "androidx.core",
     "artifactId": "core",
-    "version": "1.19.0",
+    "version": "1.19.1",
     "name": "Core",
     "spdxLicenses": [
       {
@@ -1159,7 +1159,7 @@
   {
     "groupId": "androidx.core",
     "artifactId": "core-ktx",
-    "version": "1.19.0",
+    "version": "1.19.1",
     "name": "Core Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1271,7 +1271,7 @@
   {
     "groupId": "androidx.databinding",
     "artifactId": "viewbinding",
-    "version": "9.4.1",
+    "version": "9.5.0",
     "spdxLicenses": [
       {
         "identifier": "Apache-2.0",
@@ -1411,7 +1411,7 @@
   {
     "groupId": "androidx.fragment",
     "artifactId": "fragment",
-    "version": "1.9.0",
+    "version": "1.9.1",
     "name": "fragment",
     "spdxLicenses": [
       {
@@ -1427,7 +1427,7 @@
   {
     "groupId": "androidx.fragment",
     "artifactId": "fragment-ktx",
-    "version": "1.9.0",
+    "version": "1.9.1",
     "name": "Fragment Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -2003,7 +2003,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-runtime",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "name": "Androidx Navigation 3 Runtime",
     "spdxLicenses": [
       {
@@ -2019,7 +2019,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-runtime-android",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "name": "Androidx Navigation 3 Runtime",
     "spdxLicenses": [
       {
@@ -2035,7 +2035,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-ui",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "name": "Androidx Navigation 3 UI",
     "spdxLicenses": [
       {
@@ -2051,7 +2051,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-ui-android",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "name": "Androidx Navigation 3 UI",
     "spdxLicenses": [
       {
@@ -2067,7 +2067,7 @@
   {
     "groupId": "androidx.navigationevent",
     "artifactId": "navigationevent",
-    "version": "1.1.2",
+    "version": "1.1.1",
     "name": "Navigation Event",
     "spdxLicenses": [
       {
@@ -2083,7 +2083,7 @@
   {
     "groupId": "androidx.navigationevent",
     "artifactId": "navigationevent-android",
-    "version": "1.1.2",
+    "version": "1.1.1",
     "name": "Navigation Event",
     "spdxLicenses": [
       {
@@ -2099,7 +2099,7 @@
   {
     "groupId": "androidx.navigationevent",
     "artifactId": "navigationevent-compose",
-    "version": "1.1.2",
+    "version": "1.1.1",
     "name": "NavigationEvent Compose",
     "spdxLicenses": [
       {
@@ -2115,7 +2115,7 @@
   {
     "groupId": "androidx.navigationevent",
     "artifactId": "navigationevent-compose-android",
-    "version": "1.1.2",
+    "version": "1.1.1",
     "name": "NavigationEvent Compose",
     "spdxLicenses": [
       {
@@ -2131,7 +2131,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-common",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Common",
     "spdxLicenses": [
       {
@@ -2147,7 +2147,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-common-android",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Common",
     "spdxLicenses": [
       {
@@ -2163,7 +2163,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-common-ktx",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Common Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -2179,7 +2179,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-compose",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Compose",
     "spdxLicenses": [
       {
@@ -2195,7 +2195,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-compose-android",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Compose",
     "spdxLicenses": [
       {
@@ -2211,7 +2211,7 @@
   {
     "groupId": "androidx.paging",
     "artifactId": "paging-runtime",
-    "version": "3.5.1",
+    "version": "3.5.3",
     "name": "Paging-Runtime",
     "spdxLicenses": [
       {
@@ -3214,7 +3214,7 @@
   {
     "groupId": "com.google.code.gson",
     "artifactId": "gson",
-    "version": "2.14.0",
+    "version": "2.15.0",
     "name": "Gson",
     "spdxLicenses": [
       {
@@ -3262,7 +3262,7 @@
   {
     "groupId": "com.google.errorprone",
     "artifactId": "error_prone_annotations",
-    "version": "2.48.0",
+    "version": "2.50.0",
     "name": "error-prone annotations",
     "spdxLicenses": [
       {
@@ -3548,7 +3548,7 @@
   {
     "groupId": "com.squareup.okhttp3",
     "artifactId": "logging-interceptor",
-    "version": "5.5.0",
+    "version": "5.5.1",
     "name": "logging-interceptor",
     "spdxLicenses": [
       {
@@ -3564,7 +3564,7 @@
   {
     "groupId": "com.squareup.okhttp3",
     "artifactId": "okhttp",
-    "version": "5.5.0",
+    "version": "5.5.1",
     "name": "okhttp",
     "spdxLicenses": [
       {
@@ -3580,7 +3580,7 @@
   {
     "groupId": "com.squareup.okhttp3",
     "artifactId": "okhttp-android",
-    "version": "5.5.0",
+    "version": "5.5.1",
     "name": "okhttp",
     "spdxLicenses": [
       {
@@ -3724,7 +3724,7 @@
   {
     "groupId": "commons-codec",
     "artifactId": "commons-codec",
-    "version": "1.22.1",
+    "version": "1.23.0",
     "name": "Apache Commons Codec",
     "spdxLicenses": [
       {
@@ -4284,7 +4284,7 @@
   {
     "groupId": "net.zetetic",
     "artifactId": "sqlcipher-android",
-    "version": "4.19.0",
+    "version": "4.20.0",
     "name": "sqlcipher-android",
     "unknownLicenses": [
       {
@@ -4843,7 +4843,7 @@
   {
     "groupId": "org.jetbrains.kotlin",
     "artifactId": "kotlin-stdlib",
-    "version": "2.4.20",
+    "version": "2.4.21",
     "name": "Kotlin Stdlib",
     "spdxLicenses": [
       {
@@ -4859,7 +4859,7 @@
   {
     "groupId": "org.jetbrains.kotlin",
     "artifactId": "kotlin-stdlib-common",
-    "version": "2.4.20",
+    "version": "2.4.21",
     "name": "Kotlin Stdlib Common",
     "spdxLicenses": [
       {
@@ -4971,7 +4971,7 @@
   {
     "groupId": "org.jetbrains.kotlinx",
     "artifactId": "kotlinx-serialization-core",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "name": "kotlinx-serialization-core",
     "spdxLicenses": [
       {
@@ -4987,7 +4987,7 @@
   {
     "groupId": "org.jetbrains.kotlinx",
     "artifactId": "kotlinx-serialization-core-jvm",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "name": "kotlinx-serialization-core",
     "spdxLicenses": [
       {
@@ -5003,7 +5003,7 @@
   {
     "groupId": "org.jetbrains.kotlinx",
     "artifactId": "kotlinx-serialization-json",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "name": "kotlinx-serialization-json",
     "spdxLicenses": [
       {
@@ -5019,7 +5019,7 @@
   {
     "groupId": "org.jetbrains.kotlinx",
     "artifactId": "kotlinx-serialization-json-jvm",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "name": "kotlinx-serialization-json",
     "spdxLicenses": [
       {
