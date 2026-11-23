@@ -31,6 +31,5 @@ data class CreateFolderResponseDto(
     val parentFolderId: UUID?,
     val modified: String?,
     val name: String,
-    val personal: Boolean,
     val permission: PermissionDto,
 )
