@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 eclipse-temurin:21.0.12_8-jdk-noble@sha256:4d271cd5e0624598cf563342f47281b09cb364bc13acbbd7251f49f83470018d
+FROM --platform=linux/amd64 eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:4dea56dcfa1a89832caf1ffe082c49b3878388df3ce97b7f0a49f9c4372b718c
 
 ENV ANDROID_HOME="/usr/local/android-sdk" \
     ANDROID_SDK_ROOT="/usr/local/android-sdk" \
@@ -17,7 +17,7 @@ RUN apt-get update \
         wget \
         unzip \
         git \
-        openjdk-17-jdk-headless \
+        'openjdk-17-jdk-headless=17.0.21.1*' \
         python3 \
         jq \
     && git config --system --add safe.directory '*' \
