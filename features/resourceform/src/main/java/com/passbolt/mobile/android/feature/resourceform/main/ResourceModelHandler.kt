@@ -33,6 +33,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFi
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5DefaultWithTotp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PinCodeStandalone
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
@@ -110,6 +111,7 @@ class ResourceModelHandler(
                         LeadingContentType.CUSTOM_FIELDS -> SecretJsonModel.emptyCustomFields()
                         LeadingContentType.STANDALONE_NOTE -> SecretJsonModel.emptyDescription()
                         LeadingContentType.PIN_CODE -> SecretJsonModel.emptyPinCode()
+                        LeadingContentType.PASSKEY -> error("Passkeys cannot be created in the app")
                     }
 
                 Timber.d("Initialized creation model with content type: $contentType and metadata type: $metadataType")
@@ -305,6 +307,11 @@ class ResourceModelHandler(
                         Timber.e("Attempt to create or edit pin code resource with empty pin code")
                     }
                 }
+                V5Passkey -> {
+                    if (privateKey.isNullOrBlank() || rpId.isNullOrBlank() || credentialId.isNullOrBlank()) {
+                        Timber.e("Attempt to edit passkey resource with missing private key or binding fields")
+                    }
+                }
             }
         }
 
@@ -321,14 +328,7 @@ class ResourceModelHandler(
             resourceActionsGraph
                 .getUpdateActionsMetadata(contentType.slug)
                 .map { it.action }
-        val leadingContentType =
-            when (contentType) {
-                in setOf(Totp, V5TotpStandalone) -> LeadingContentType.TOTP
-                is V5CustomFields -> LeadingContentType.CUSTOM_FIELDS
-                is V5Note -> LeadingContentType.STANDALONE_NOTE
-                is V5PinCodeStandalone -> LeadingContentType.PIN_CODE
-                else -> LeadingContentType.PASSWORD
-            }
+        val leadingContentType = getLeadingContentType()
 
         return ResourceFormUiModel(
             leadingContentType = leadingContentType,
@@ -376,4 +376,14 @@ class ResourceModelHandler(
                 },
         )
     }
+
+    private fun getLeadingContentType(): LeadingContentType =
+        when (contentType) {
+            in setOf(Totp, V5TotpStandalone) -> LeadingContentType.TOTP
+            is V5CustomFields -> LeadingContentType.CUSTOM_FIELDS
+            is V5Note -> LeadingContentType.STANDALONE_NOTE
+            is V5PinCodeStandalone -> LeadingContentType.PIN_CODE
+            is V5Passkey -> LeadingContentType.PASSKEY
+            else -> LeadingContentType.PASSWORD
+        }
 }

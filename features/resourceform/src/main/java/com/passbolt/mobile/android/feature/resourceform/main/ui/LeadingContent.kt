@@ -49,6 +49,7 @@ import com.passbolt.mobile.android.feature.resourceform.main.getTotpSecretErrorM
 import com.passbolt.mobile.android.testtags.composetags.ResourceForm
 import com.passbolt.mobile.android.ui.LeadingContentType
 import com.passbolt.mobile.android.ui.LeadingContentType.CUSTOM_FIELDS
+import com.passbolt.mobile.android.ui.LeadingContentType.PASSKEY
 import com.passbolt.mobile.android.ui.LeadingContentType.PASSWORD
 import com.passbolt.mobile.android.ui.LeadingContentType.PIN_CODE
 import com.passbolt.mobile.android.ui.LeadingContentType.STANDALONE_NOTE
@@ -95,7 +96,7 @@ internal fun LeadingContent(
                 pinCodeError = pinCodeData.pinCodeError,
                 onIntent = onIntent,
             )
-        CUSTOM_FIELDS, null -> {
+        CUSTOM_FIELDS, PASSKEY, null -> {
             // no leading form
         }
     }

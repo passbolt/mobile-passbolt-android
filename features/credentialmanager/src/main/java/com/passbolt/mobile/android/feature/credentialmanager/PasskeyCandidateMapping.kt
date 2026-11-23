@@ -1,0 +1,59 @@
+/**
+ * Passbolt - Open source password manager for teams
+ * Copyright (c) 2026 Passbolt SA
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+ * Public License (AGPL) as published by the Free Software Foundation version 3.
+ *
+ * The name "Passbolt" is a registered trademark of Passbolt SA, and Passbolt SA hereby declines to grant a trademark
+ * license to "Passbolt" pursuant to the GNU Affero General Public License version 3 Section 7(e), without a separate
+ * agreement with Passbolt SA.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along with this program. If not,
+ * see GNU Affero General Public License v3 (http://www.gnu.org/licenses/agpl-3.0.html).
+ *
+ * @copyright Copyright (c) Passbolt SA (https://www.passbolt.com)
+ * @license https://opensource.org/licenses/AGPL-3.0 AGPL License
+ * @link https://www.passbolt.com Passbolt (tm)
+ * @since v1.0
+ */
+
+package com.passbolt.mobile.android.feature.credentialmanager
+
+import com.passbolt.mobile.android.core.webauthn.decodeBase64Url
+import com.passbolt.mobile.android.core.webauthn.toBase64Url
+import com.passbolt.mobile.android.ui.ResourceUiModel
+import com.passbolt.mobile.android.ui.isPasskey
+
+internal fun ResourceUiModel.toPasskeyCandidate(): PasskeyCandidate? {
+    if (!isPasskey()) {
+        return null
+    }
+
+    val metadata = metadataJsonModel
+    val rpId = metadata.rpId?.ifEmpty { null }
+    val credentialId = metadata.credentialId?.let(::normalizedBase64UrlOrNull)
+    val userHandle = metadata.userHandle?.let(::normalizedBase64UrlOrNull)
+
+    return if (rpId == null || credentialId == null || userHandle == null) {
+        null
+    } else {
+        PasskeyCandidate(
+            resource = this,
+            rpId = rpId,
+            credentialId = credentialId,
+            userName = metadata.username.orEmpty(),
+            userHandle = userHandle,
+        )
+    }
+}
+
+private fun normalizedBase64UrlOrNull(encoded: String): String? =
+    try {
+        decodeBase64Url(encoded).takeIf { it.isNotEmpty() }?.toBase64Url()
+    } catch (_: IllegalArgumentException) {
+        null
+    }

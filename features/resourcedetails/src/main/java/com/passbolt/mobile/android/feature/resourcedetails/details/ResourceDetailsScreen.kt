@@ -71,6 +71,7 @@ import com.passbolt.mobile.android.core.navigation.compose.results.ResourceDetai
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourceFormCompleteResult
 import com.passbolt.mobile.android.core.security.flagsecure.FlagSecureEffect
 import com.passbolt.mobile.android.core.ui.dialogs.ConfirmResourceDeleteAlertDialog
+import com.passbolt.mobile.android.core.ui.dialogs.getResourceDeleteConfirmationMessage
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
 import com.passbolt.mobile.android.core.ui.snackbar.ColoredSnackbarVisuals
 import com.passbolt.mobile.android.core.ui.topbar.BackNavigationIcon
@@ -110,6 +111,7 @@ import com.passbolt.mobile.android.feature.resourcedetails.details.ResourceDetai
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.CustomFieldsSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.MetadataSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.NoteSection
+import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PasskeySection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PasswordSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PinCodeSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.ResourceHeader
@@ -274,6 +276,8 @@ fun ResourceDetailsScreen(
     resourceIcon: Drawable?,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -327,6 +331,7 @@ fun ResourceDetailsScreen(
                     isVisible = state.showDeleteResourceConfirmationDialog,
                     onConfirm = { onIntent(ConfirmDeleteResource) },
                     onDismiss = { onIntent(CloseDeleteConfirmationDialog) },
+                    message = getResourceDeleteConfirmationMessage(context, state.resourceData.resourceModel),
                 )
 
                 ProgressDialog(state.isLoading)
@@ -395,6 +400,18 @@ private fun ResourceDetailsContent(
                 isPasswordUnmasked = state.passwordData.isPasswordVisible,
                 showPassword = state.passwordData.showPasswordItem,
                 showPasswordEyeIcon = state.passwordData.showPasswordEyeIcon,
+                onIntent = onIntent,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+
+        if (state.showPasskeySection) {
+            val resource = state.requiredResourceModel
+            PasskeySection(
+                relyingPartyId = resource.metadataJsonModel.rpId.orEmpty(),
+                username = resource.metadataJsonModel.username.orEmpty(),
+                mainUri = state.metadataData.mainUri,
+                modified = resource.modified,
                 onIntent = onIntent,
                 modifier = Modifier.padding(top = 16.dp),
             )

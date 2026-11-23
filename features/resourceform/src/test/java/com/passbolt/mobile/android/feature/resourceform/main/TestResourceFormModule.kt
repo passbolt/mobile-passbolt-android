@@ -38,6 +38,8 @@ import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceP
 import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
 import com.passbolt.mobile.android.entity.featureflags.FeatureFlagsModel
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.featureflags.usecase.GetFeatureFlagsUseCase
 import com.passbolt.mobile.android.jsonmodel.JSON_MODEL_GSON
 import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathJsonPathOps
@@ -175,6 +177,8 @@ internal val testResourceFormModule =
         }
 
         single { mock<GetSessionExpiryUseCase>() }
+        single { mock<RefreshSessionUseCase>() }
+        singleOf(::BackendSessionResolver)
         single { mock<PassphraseMemoryCache>() }
 
         viewModel { params ->

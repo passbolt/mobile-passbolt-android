@@ -6,5 +6,7 @@ import com.passbolt.mobile.android.feature.main.mainscreen.bottomnavigation.Main
 data class MainState(
     val bottomNavigationModel: MainBottomNavigationModel? = null,
     val showChromeNativeAutofillDialog: Boolean = false,
+    val showCredentialProviderDialog: Boolean = false,
+    val isCredentialProviderPickerUsed: Boolean = false,
     val selectedTab: BottomTab = BottomTab.HOME,
 )

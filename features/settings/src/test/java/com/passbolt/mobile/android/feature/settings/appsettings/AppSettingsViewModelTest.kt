@@ -17,6 +17,7 @@ import com.passbolt.mobile.android.domain.auth.usecase.SavePassphraseUseCase
 import com.passbolt.mobile.android.domain.biometrickey.usecase.SaveBiometricKeyUseCase
 import com.passbolt.mobile.android.encryptedstorage.biometric.BiometricCipher
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.BiometryInteractor
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.SystemPromptCipherHolder
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent.ConfigureBiometric
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent.ConfirmDisableBiometric
@@ -95,6 +96,7 @@ class AppSettingsViewModelTest : KoinTest {
                         single { mock<SavePassphraseUseCase>() }
                         single { mock<SaveBiometricKeyUseCase>() }
                         single { mock<DetectAutofillConflict>() }
+                        single { mock<SystemPromptCipherHolder>() }
                         factoryOf(::AppSettingsViewModel)
                     },
                 ),
@@ -195,6 +197,7 @@ class AppSettingsViewModelTest : KoinTest {
 
                 val userIdInput = UserIdInput(SELECTED_ACCOUNT_ID)
                 verify(get<RemovePassphraseUseCase>()).execute(userIdInput)
+                verify(get<SystemPromptCipherHolder>()).discard()
 
                 val stateAfterDisabling = awaitItem()
                 assertThat(stateAfterDisabling.isDisableBiometricDialogVisible).isFalse()

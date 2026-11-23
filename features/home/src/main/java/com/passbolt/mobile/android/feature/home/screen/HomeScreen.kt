@@ -61,6 +61,7 @@ import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavig
 import com.passbolt.mobile.android.core.navigation.compose.keys.ResourceFormNavigationKey.MainResourceForm
 import com.passbolt.mobile.android.core.navigation.compose.keys.SettingsNavigationKey.Autofill
 import com.passbolt.mobile.android.core.ui.dialogs.ConfirmResourceDeleteAlertDialog
+import com.passbolt.mobile.android.core.ui.dialogs.getResourceDeleteConfirmationMessage
 import com.passbolt.mobile.android.core.ui.fab.AddFloatingActionButton
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
 import com.passbolt.mobile.android.core.ui.progressindicator.SearchProgressIndicator
@@ -342,6 +343,7 @@ fun HomeScreen(
         isVisible = state.showDeleteResourceConfirmationDialog,
         onConfirm = { onIntent(ConfirmDeleteResource) },
         onDismiss = { onIntent(CloseDeleteConfirmationDialog) },
+        message = getResourceDeleteConfirmationMessage(context, state.moreMenuResource),
     )
 
     if (state.showAccountSwitchBottomSheet) {

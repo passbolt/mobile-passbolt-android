@@ -34,6 +34,8 @@ data class ConfirmPermissionsState(
     val isApplyingShare: Boolean = false,
     val isEditable: Boolean = true,
     val indirectAccessWarning: IndirectAccessWarning? = null,
+    val showPasskeyShareWarning: Boolean = false,
+    val passkeyRelyingPartyId: String = "",
     val showMetadataKeyModifiedDialog: Boolean = false,
     val newMetadataKeyToTrustModel: NewMetadataKeyToTrustModel? = null,
     val showMetadataKeyDeletedDialog: Boolean = false,

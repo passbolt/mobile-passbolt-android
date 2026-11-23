@@ -23,6 +23,7 @@
 
 package com.passbolt.mobile.android.scenarios.setup.configurebiometric
 
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -146,7 +147,8 @@ class SetupConfigureBiometricUnavailableTest : KoinTest {
             //    Then      I am taken to the phone security settings / OS-specific process where I can complete the biometric setup
             Intents.intended(
                 allOf(
-                    IntentMatchers.hasAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+                    IntentMatchers.hasAction(Settings.ACTION_BIOMETRIC_ENROLL),
+                    IntentMatchers.hasExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, BIOMETRIC_STRONG),
                 ),
             )
             //    And       I can go back to the application

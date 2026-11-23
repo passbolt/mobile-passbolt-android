@@ -181,7 +181,7 @@ fun ConfirmPermissionsScreen(
 }
 
 @Composable
-private fun ConfirmPermissionsScreen(
+fun ConfirmPermissionsScreen(
     state: ConfirmPermissionsState,
     onIntent: (ConfirmPermissionsIntent) -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -237,6 +237,12 @@ private fun ConfirmPermissionsScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
+            if (state.showPasskeyShareWarning) {
+                WarningBanner(
+                    text = stringResource(LocalizationR.string.confirm_permissions_passkey_share_warning, state.passkeyRelyingPartyId),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             state.indirectAccessWarning?.let { warning ->
                 WarningBanner(
                     text = getIndirectAccessWarningMessage(LocalContext.current, warning),

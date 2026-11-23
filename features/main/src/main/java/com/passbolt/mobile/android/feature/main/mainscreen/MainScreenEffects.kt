@@ -1,6 +1,9 @@
 package com.passbolt.mobile.android.feature.main.mainscreen
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -27,9 +30,12 @@ import com.passbolt.mobile.android.core.compose.SideEffectDispatcher
 import com.passbolt.mobile.android.core.fulldatarefresh.service.DataRefreshService
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
 import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.AppUpdateDownloaded
+import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.CredentialProviderPickerResult
 import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.Resumed
 import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.CheckForAppUpdates
 import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.LaunchChromeNativeAutofillDeeplink
+import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.LaunchCredentialProviderPicker
+import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.LaunchCredentialProviderSettings
 import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.PerformFullDataRefresh
 import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.ShowSnackbar
 import com.passbolt.mobile.android.feature.main.mainscreen.MainSideEffect.TryLaunchReviewFlow
@@ -54,6 +60,10 @@ internal fun MainScreenEffects(
         rememberLauncherForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult(),
         ) { /* update progress tracked by InstallStateUpdatedListener */ }
+    val credentialProviderPickerLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            currentOnIntent(CredentialProviderPickerResult(isResultOk = it.resultCode == Activity.RESULT_OK))
+        }
 
     val appUpdateStatusListener =
         remember {
@@ -83,6 +93,14 @@ internal fun MainScreenEffects(
             TryLaunchReviewFlow -> activity?.let { act -> tryLaunchReviewFlow(appReviewManager, act) }
             PerformFullDataRefresh -> DataRefreshService.start(context)
             LaunchChromeNativeAutofillDeeplink -> appNavigator.openChromeNativeAutofillSettings(context)
+            LaunchCredentialProviderSettings -> appNavigator.openCredentialProviderSettings(context)
+            LaunchCredentialProviderPicker ->
+                credentialProviderPickerLauncher.launch(
+                    Intent(
+                        Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                        Uri.fromParts("package", context.packageName, null),
+                    ),
+                )
             is ShowSnackbar ->
                 handleSnackbar(
                     it.message,
@@ -152,6 +170,11 @@ private suspend fun handleSnackbar(
         SnackbarType.CHROME_NATIVE_AUTOFILL_SETUP_SUCCESS -> {
             snackbarHostState.showSnackbar(
                 message = context.getString(LocalizationR.string.main_chrome_native_autofill_setup_success),
+            )
+        }
+        SnackbarType.CREDENTIAL_PROVIDER_SETUP_SUCCESS -> {
+            snackbarHostState.showSnackbar(
+                message = context.getString(LocalizationR.string.main_credential_provider_setup_success),
             )
         }
     }

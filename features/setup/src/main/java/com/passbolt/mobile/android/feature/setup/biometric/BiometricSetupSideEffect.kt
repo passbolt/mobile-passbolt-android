@@ -30,7 +30,7 @@ sealed interface BiometricSetupSideEffect {
         val cipher: Cipher,
     ) : BiometricSetupSideEffect
 
-    data object NavigateToAppSystemSettings : BiometricSetupSideEffect
+    data object NavigateToBiometricEnrollment : BiometricSetupSideEffect
 
     data object StartAuthActivity : BiometricSetupSideEffect
 

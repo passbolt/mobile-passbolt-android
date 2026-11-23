@@ -26,6 +26,7 @@ package com.passbolt.mobile.android.data.preferences.datasource.local
 import androidx.core.content.edit
 import com.passbolt.mobile.android.data.preferences.AccountPreferencesFileName
 import com.passbolt.mobile.android.data.preferences.KEY_CHROME_NATIVE_AUTOFILL_DIALOG_SHOWN
+import com.passbolt.mobile.android.data.preferences.KEY_CREDENTIAL_PROVIDER_DIALOG_SHOWN
 import com.passbolt.mobile.android.data.preferences.KEY_LAST_USED_HOME_VIEW_ID
 import com.passbolt.mobile.android.data.preferences.KEY_USER_SET_HOME_VIEW_ID
 import com.passbolt.mobile.android.domain.preferences.AccountFlagsUpdate
@@ -81,6 +82,7 @@ internal class AccountPreferencesLocalDataSourceImpl(
         with(sharedPreferences(userId)) {
             return AccountFlagsUiModel(
                 wasChromeNativeAutofillDialogShown = getBoolean(KEY_CHROME_NATIVE_AUTOFILL_DIALOG_SHOWN, false),
+                wasCredentialProviderDialogShown = getBoolean(KEY_CREDENTIAL_PROVIDER_DIALOG_SHOWN, false),
             )
         }
     }
@@ -91,6 +93,7 @@ internal class AccountPreferencesLocalDataSourceImpl(
     ) {
         sharedPreferences(userId).edit {
             update.wasChromeNativeAutofillDialogShown?.let { putBoolean(KEY_CHROME_NATIVE_AUTOFILL_DIALOG_SHOWN, it) }
+            update.wasCredentialProviderDialogShown?.let { putBoolean(KEY_CREDENTIAL_PROVIDER_DIALOG_SHOWN, it) }
         }
     }
 

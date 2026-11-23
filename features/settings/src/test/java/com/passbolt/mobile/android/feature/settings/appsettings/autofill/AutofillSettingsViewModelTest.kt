@@ -27,6 +27,7 @@ import com.google.common.truth.Truth.assertThat
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.DISABLED
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.NOT_SUPPORTED
+import com.passbolt.mobile.android.core.autofill.credentialprovider.ShouldUseCredentialProviderPicker
 import com.passbolt.mobile.android.domain.preferences.PreferencesDefaults
 import com.passbolt.mobile.android.domain.preferences.usecase.GetGlobalPreferencesUseCase
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToAccessibilityPoliciesConsent
@@ -34,8 +35,12 @@ import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToChromeNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageNativeAutofill
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderPicker
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderSettings
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.CredentialProviderPickerResult
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleChromeNativeAutofill
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleCredentialProvider
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.UpdateAutofillState
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsViewModel
@@ -43,6 +48,7 @@ import com.passbolt.mobile.android.ui.GlobalPreferencesUiModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -71,6 +77,7 @@ class AutofillSettingsViewModelTest : KoinTest {
                 listOf(
                     module {
                         single { mock<AutofillInformationProvider>() }
+                        single { mock<ShouldUseCredentialProviderPicker>() }
                         single { mock<GetGlobalPreferencesUseCase>() }
                         factoryOf(::AutofillSettingsViewModel)
                     },
@@ -365,5 +372,200 @@ class AutofillSettingsViewModelTest : KoinTest {
             viewModel.onIntent(UpdateAutofillState)
 
             assertThat(viewModel.viewState.value.isAutofillConflictDetected).isTrue()
+        }
+
+    @Test
+    fun `credential provider should be checked when supported and set`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn true
+
+            viewModel = get()
+
+            val state = viewModel.viewState.value
+
+            assertThat(state.isCredentialProviderSupported).isTrue()
+            assertThat(state.isCredentialProviderChecked).isTrue()
+        }
+
+    @Test
+    fun `credential provider should be unchecked when supported and not set`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+
+            viewModel = get()
+
+            val state = viewModel.viewState.value
+
+            assertThat(state.isCredentialProviderSupported).isTrue()
+            assertThat(state.isCredentialProviderChecked).isFalse()
+        }
+
+    @Test
+    fun `credential provider should be unchecked and disabled when not supported`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn false
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn true
+
+            viewModel = get()
+
+            val state = viewModel.viewState.value
+
+            assertThat(state.isCredentialProviderSupported).isFalse()
+            assertThat(state.isCredentialProviderChecked).isFalse()
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a click on an unchecked credential provider should open the system credential picker when the picker should be used`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            val shouldUseCredentialProviderPicker: ShouldUseCredentialProviderPicker = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+            whenever(shouldUseCredentialProviderPicker.invoke()) doReturn true
+
+            viewModel = get()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(ToggleCredentialProvider)
+
+                assertThat(awaitItem()).isEqualTo(OpenCredentialProviderPicker)
+            }
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a click on an unchecked credential provider should open the provider settings when the picker should not be used`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            val shouldUseCredentialProviderPicker: ShouldUseCredentialProviderPicker = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+            whenever(shouldUseCredentialProviderPicker.invoke()) doReturn false
+
+            viewModel = get()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(ToggleCredentialProvider)
+
+                assertThat(awaitItem()).isEqualTo(OpenCredentialProviderSettings)
+            }
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a click on an enabled credential provider should open the credential provider settings`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            val shouldUseCredentialProviderPicker: ShouldUseCredentialProviderPicker = get()
+            whenever(autofillInformationProvider.isAutofillServiceSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltAutofillServiceSet()) doReturn true
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn true
+            whenever(shouldUseCredentialProviderPicker.invoke()) doReturn true
+
+            viewModel = get()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(ToggleCredentialProvider)
+
+                assertThat(awaitItem()).isEqualTo(OpenCredentialProviderSettings)
+            }
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a picker result without the provider enabled should open the credential provider settings`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.isAutofillServiceSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltAutofillServiceSet()) doReturn true
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+
+            viewModel = get()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CredentialProviderPickerResult(isResultOk = true))
+
+                assertThat(awaitItem()).isEqualTo(OpenCredentialProviderSettings)
+            }
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isFalse()
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a picker result with the provider enabled should refresh the state and emit nothing`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.isAutofillServiceSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltAutofillServiceSet()) doReturn true
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+
+            viewModel = get()
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isFalse()
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn true
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CredentialProviderPickerResult(isResultOk = true))
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isTrue()
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `a cancelled picker should emit nothing`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.isAutofillServiceSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltAutofillServiceSet()) doReturn true
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+
+            viewModel = get()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CredentialProviderPickerResult(isResultOk = false))
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isFalse()
+        }
+
+    @Test
+    fun `credential provider state should refresh after enabling in system settings`() =
+        runTest {
+            val autofillInformationProvider: AutofillInformationProvider = get()
+            whenever(autofillInformationProvider.getChromeNativeAutofillStatus()) doReturn NOT_SUPPORTED
+            whenever(autofillInformationProvider.isCredentialProviderSupported()) doReturn true
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn false
+
+            viewModel = get()
+
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isFalse()
+
+            whenever(autofillInformationProvider.isPassboltCredentialProviderSet()) doReturn true
+            viewModel.onIntent(UpdateAutofillState)
+
+            assertThat(viewModel.viewState.value.isCredentialProviderChecked).isTrue()
         }
 }

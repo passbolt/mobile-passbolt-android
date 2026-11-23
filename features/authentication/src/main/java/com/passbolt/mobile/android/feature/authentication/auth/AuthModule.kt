@@ -22,7 +22,9 @@ import com.passbolt.mobile.android.feature.authentication.auth.usecase.SessionRe
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignInUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignInVerifyInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignOutUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.SystemPromptCipherHolder
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.VerifyPassphraseUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -82,9 +84,11 @@ fun Module.authModule() {
     singleOf(::PostSignInActionsInteractor)
     singleOf(::RefreshSessionUseCase)
     singleOf(::SessionRefreshLock)
+    singleOf(::SystemPromptCipherHolder)
     singleOf(::SignOutUseCase)
     singleOf(::BiometryInteractor)
     singleOf(::SignInIdlingResource)
     singleOf(::GetSessionExpiryUseCase)
+    singleOf(::BackendSessionResolver)
     singleOf(::RemoveAllAccountDataUseCase)
 }

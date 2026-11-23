@@ -33,9 +33,12 @@ import com.passbolt.mobile.android.domain.accounts.AuthenticatedAccountFlow
 import com.passbolt.mobile.android.feature.authentication.compose.AuthenticationHandler
 import com.passbolt.mobile.android.feature.home.navigation.HomeTabContent
 import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.CloseChromeNativeAutofill
+import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.CloseCredentialProviderEncouragement
+import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.GoToCredentialProviderSettings
 import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.GoToSettings
 import com.passbolt.mobile.android.feature.main.mainscreen.MainIntent.TabSelected
 import com.passbolt.mobile.android.feature.main.mainscreen.encouragements.chromenativeautofill.EncourageChromeNativeAutofillDialog
+import com.passbolt.mobile.android.feature.main.mainscreen.encouragements.credentialprovider.EncourageCredentialProviderDialog
 import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -107,6 +110,14 @@ fun MainScreen(
             EncourageChromeNativeAutofillDialog(
                 onGoToChromeSettings = { mainViewModel.onIntent(GoToSettings) },
                 onClose = { mainViewModel.onIntent(CloseChromeNativeAutofill) },
+            )
+        }
+
+        if (state.showCredentialProviderDialog) {
+            EncourageCredentialProviderDialog(
+                isCredentialProviderPickerUsed = state.isCredentialProviderPickerUsed,
+                onGoToSettings = { mainViewModel.onIntent(GoToCredentialProviderSettings) },
+                onClose = { mainViewModel.onIntent(CloseCredentialProviderEncouragement) },
             )
         }
     }

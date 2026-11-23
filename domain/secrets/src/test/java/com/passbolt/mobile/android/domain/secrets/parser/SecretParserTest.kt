@@ -35,6 +35,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.PasswordSt
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.Totp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFields
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PinCodeStandalone
 import com.passbolt.mobile.android.ui.DecryptedSecretOrError
 import kotlinx.coroutines.test.runTest
@@ -89,6 +90,10 @@ class SecretParserTest : KoinTest {
             on { schemaForSecret(V5PinCodeStandalone.slug) } doReturn
                 SchemaStore().loadSchema(
                     this::class.java.getResource("/v5-pin-code-secret-schema.json"),
+                )
+            on { schemaForSecret(V5Passkey.slug) } doReturn
+                SchemaStore().loadSchema(
+                    this::class.java.getResource("/v5-passkey-secret-schema.json"),
                 )
         }
     }
@@ -274,4 +279,82 @@ class SecretParserTest : KoinTest {
             assertThat(parsedSecret.pinCode).isEqualTo("12345")
             assertThat(parsedSecret.description).isEqualTo("desc")
         }
+
+    @Test
+    fun `passkey should parse correct for v5 passkey secret`() =
+        runTest {
+            val secret =
+                """
+                {
+                    "object_type": "PASSBOLT_SECRET_DATA",
+                    "resource_type_slug": "v5-passkey",
+                    "rp_id": "example.com",
+                    "credential_id": "$PASSKEY_CREDENTIAL_ID",
+                    "algorithm": -7,
+                    "private_key": "$PASSKEY_PRIVATE_KEY",
+                    "hmac_credentials": {
+                        "algorithm": "hmac-sha256",
+                        "cred_with_uv": "$PASSKEY_HMAC_SEED",
+                        "cred_without_uv": "$PASSKEY_HMAC_SEED"
+                    }
+                }
+                """.trimIndent()
+
+            val secretResult = secretParser.parseSecret(V5Passkey.slug, secret)
+
+            assertThat(secretResult).isInstanceOf(DecryptedSecretOrError.DecryptedSecret::class.java)
+            val parsedSecret = (secretResult as DecryptedSecretOrError.DecryptedSecret).secret
+            assertThat(parsedSecret.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
+            assertThat(parsedSecret.rpId).isEqualTo("example.com")
+            assertThat(parsedSecret.credentialId).isEqualTo(PASSKEY_CREDENTIAL_ID)
+            assertThat(parsedSecret.json).isEqualTo(secret)
+        }
+
+    @Test
+    fun `passkey without hmac credentials should parse`() =
+        runTest {
+            val secret =
+                """
+                {
+                    "object_type": "PASSBOLT_SECRET_DATA",
+                    "resource_type_slug": "v5-passkey",
+                    "rp_id": "example.com",
+                    "credential_id": "$PASSKEY_CREDENTIAL_ID",
+                    "algorithm": -7,
+                    "private_key": "$PASSKEY_PRIVATE_KEY"
+                }
+                """.trimIndent()
+
+            val secretResult = secretParser.parseSecret(V5Passkey.slug, secret)
+
+            assertThat(secretResult).isInstanceOf(DecryptedSecretOrError.DecryptedSecret::class.java)
+            val parsedSecret = (secretResult as DecryptedSecretOrError.DecryptedSecret).secret
+            assertThat(parsedSecret.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
+        }
+
+    @Test
+    fun `passkey secret in the structure used before the shared schema should not parse`() =
+        runTest {
+            val secret =
+                """
+                {
+                    "object_type": "PASSBOLT_SECRET_DATA",
+                    "private_key": "$PASSKEY_PRIVATE_KEY",
+                    "algorithm": "ES256",
+                    "rp_id": "example.com",
+                    "credential_id": "$PASSKEY_CREDENTIAL_ID"
+                }
+                """.trimIndent()
+
+            val secretResult = secretParser.parseSecret(V5Passkey.slug, secret)
+
+            assertThat(secretResult).isInstanceOf(DecryptedSecretOrError.Error.ValidationError::class.java)
+        }
+
+    private companion object {
+        const val PASSKEY_PRIVATE_KEY =
+            "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"
+        const val PASSKEY_CREDENTIAL_ID = "Y3JlZGVudGlhbC1pZC0wMQ"
+        const val PASSKEY_HMAC_SEED = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
 }

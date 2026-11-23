@@ -9,6 +9,10 @@ sealed interface MainSideEffect {
 
     data object LaunchChromeNativeAutofillDeeplink : MainSideEffect
 
+    data object LaunchCredentialProviderSettings : MainSideEffect
+
+    data object LaunchCredentialProviderPicker : MainSideEffect
+
     data class ShowSnackbar(
         val message: SnackbarType,
     ) : MainSideEffect
@@ -17,4 +21,5 @@ sealed interface MainSideEffect {
 enum class SnackbarType {
     APP_UPDATE_DOWNLOADED,
     CHROME_NATIVE_AUTOFILL_SETUP_SUCCESS,
+    CREDENTIAL_PROVIDER_SETUP_SUCCESS,
 }

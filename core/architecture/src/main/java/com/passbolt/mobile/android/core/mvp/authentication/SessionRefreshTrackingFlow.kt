@@ -1,6 +1,7 @@
 package com.passbolt.mobile.android.core.mvp.authentication
 
 import com.passbolt.mobile.android.core.mvp.authentication.SessionState.NeedsRefresh
+import com.passbolt.mobile.android.core.mvp.authentication.SessionState.RefreshAbandoned
 import com.passbolt.mobile.android.core.mvp.authentication.SessionState.Valid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -44,6 +45,11 @@ class SessionRefreshTrackingFlow {
         Timber.d("[Session] Notifying session refresh is needed")
         sessionTrackingFlow.value = NeedsRefresh(reason)
     }
+
+    fun notifySessionRefreshAbandoned() {
+        Timber.d("[Session] Notifying session refresh was abandoned")
+        sessionTrackingFlow.value = RefreshAbandoned
+    }
 }
 
 sealed class SessionState {
@@ -52,4 +58,6 @@ sealed class SessionState {
     data class NeedsRefresh(
         val reason: UnauthenticatedReason,
     ) : SessionState()
+
+    data object RefreshAbandoned : SessionState()
 }

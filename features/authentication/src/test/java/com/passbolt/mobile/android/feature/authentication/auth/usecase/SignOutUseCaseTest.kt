@@ -54,6 +54,7 @@ class SignOutUseCaseTest {
     private val sessionRepository = mock<SessionRepository>()
     private val signOutIdlingResource = mock<SignOutIdlingResource>()
     private val runtimeAuthenticatedFlag = RuntimeAuthenticatedFlag()
+    private val systemPromptCipherHolder = mock<SystemPromptCipherHolder>()
 
     private val useCase =
         SignOutUseCase(
@@ -66,6 +67,7 @@ class SignOutUseCaseTest {
             sessionRepository = sessionRepository,
             signOutIdlingResource = signOutIdlingResource,
             runtimeAuthenticatedFlag = runtimeAuthenticatedFlag,
+            systemPromptCipherHolder = systemPromptCipherHolder,
         )
 
     @Test
@@ -152,6 +154,17 @@ class SignOutUseCaseTest {
             useCase.execute(Unit)
 
             assertThat(runtimeAuthenticatedFlag.isAuthenticated).isFalse()
+        }
+
+    @Test
+    fun `should discard the held system prompt cipher even when there is no session and no selected account`() =
+        runTest {
+            whenever(getSessionUseCase.execute(Unit)) doReturn GetSessionUseCase.Output(null, null, null)
+            whenever(getSelectedAccountUseCase.execute(Unit)) doReturn GetSelectedAccountUseCase.Output(null)
+
+            useCase.execute(Unit)
+
+            verify(systemPromptCipherHolder).discard()
         }
 
     private companion object {

@@ -35,6 +35,10 @@ internal sealed interface AutofillScreenSideEffect {
 
     data object NavigateToChromeNativeAutofill : AutofillScreenSideEffect
 
+    data object OpenCredentialProviderSettings : AutofillScreenSideEffect
+
+    data object OpenCredentialProviderPicker : AutofillScreenSideEffect
+
     data class ShowErrorSnackBar(
         val type: ErrorSnackbarType,
     ) : AutofillScreenSideEffect

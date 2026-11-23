@@ -77,7 +77,7 @@ import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.ResumeView
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.UseBiometric
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToAccessibilityPolicies
-import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToAppSystemSettings
+import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToBiometricEnrollment
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToEncourageAutofill
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.ShowBiometricPrompt
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.ShowErrorSnackbar
@@ -121,7 +121,7 @@ fun BiometricSetupScreen(
                         viewModel.onIntent(BiometricAuthenticationError(error))
                     },
                 )
-            NavigateToAppSystemSettings -> navigator.openAppOsSettings(context)
+            NavigateToBiometricEnrollment -> navigator.openBiometricEnrollment(context)
             StartAuthActivity ->
                 environment.authenticationLauncher.launch(
                     ActivityIntents.authentication(

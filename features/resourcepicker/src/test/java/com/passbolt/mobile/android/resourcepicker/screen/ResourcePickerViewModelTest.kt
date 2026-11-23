@@ -43,6 +43,7 @@ import com.passbolt.mobile.android.core.ui.search.SearchInputEndIconMode.NONE
 import com.passbolt.mobile.android.jsonmodel.JSON_MODEL_GSON
 import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathJsonPathOps
 import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathsOps
+import com.passbolt.mobile.android.mappers.ResourcePickerMapper
 import com.passbolt.mobile.android.resourcepicker.model.ConfirmationType
 import com.passbolt.mobile.android.resourcepicker.model.PickResourceAction
 import com.passbolt.mobile.android.resourcepicker.screen.ResourcePickerIntent.ApplyClick
@@ -269,6 +270,17 @@ class ResourcePickerViewModelTest : KoinTest {
                 assertIs<ShowErrorSnackbar>(effect)
                 assertThat(effect.type).isEqualTo(UNSUPPORTED_RESOURCE_TYPE)
             }
+        }
+
+    @Test
+    fun `passkey resource is never selectable for totp linking`() =
+        runTest {
+            val passkey = mockResourceModel("id1", "Passkey", ContentType.V5Passkey.slug)
+
+            val item = ResourcePickerMapper().map(passkey, ResourcePickerViewModel.SELECTABLE_RESOURCE_TYPES_SLUGS)
+
+            assertThat(item.selection).isEqualTo(NOT_SELECTABLE_UNSUPPORTED_RESOURCE_TYPE)
+            assertThat(item.isSelectable).isFalse()
         }
 
     @Test

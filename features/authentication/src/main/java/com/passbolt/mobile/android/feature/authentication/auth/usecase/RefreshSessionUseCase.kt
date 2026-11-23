@@ -3,6 +3,7 @@ package com.passbolt.mobile.android.feature.authentication.auth.usecase
 import com.passbolt.mobile.android.common.usecase.AsyncUseCase
 import com.passbolt.mobile.android.common.usecase.UserIdInput
 import com.passbolt.mobile.android.core.architecture.result.DomainResult
+import com.passbolt.mobile.android.core.architecture.result.DomainResult.Incomplete.Error.Reason.UNKNOWN
 import com.passbolt.mobile.android.domain.accounts.usecase.GetAccountDataUseCase
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
 import com.passbolt.mobile.android.domain.auth.AuthRepository
@@ -72,17 +73,22 @@ class RefreshSessionUseCase(
                 }
                 is DomainResult.Incomplete -> {
                     Timber.d("[Session] Backend session refresh request did not succeed")
-                    CompletedRefresh(userId, Output.Failure)
+                    CompletedRefresh(userId, Output.Failure(result))
                 }
             }
         } catch (throwable: Throwable) {
             Timber.e(throwable, "[Session] Backend session refresh attempt failed")
-            CompletedRefresh(userId = null, output = Output.Failure)
+            CompletedRefresh(
+                userId = null,
+                output = Output.Failure(DomainResult.Incomplete.Error(UNKNOWN, throwable.message)),
+            )
         }
 
     sealed class Output {
         data object Success : Output()
 
-        data object Failure : Output()
+        data class Failure(
+            val incomplete: DomainResult.Incomplete,
+        ) : Output()
     }
 }

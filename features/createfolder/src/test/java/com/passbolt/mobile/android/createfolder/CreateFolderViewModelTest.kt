@@ -54,6 +54,8 @@ import com.passbolt.mobile.android.domain.folders.usecase.GetLocalParentFolderPe
 import com.passbolt.mobile.android.domain.users.usecase.GetLocalCurrentUserUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase.Output.JwtWillExpire
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.mappers.UsersModelMapper
 import com.passbolt.mobile.android.ui.PermissionModel
 import com.passbolt.mobile.android.ui.PermissionModelUi
@@ -109,6 +111,8 @@ class CreateFolderViewModelTest : KoinTest {
                         single { mock<GetLocalCurrentUserUseCase>() }
                         single { mock<UsersModelMapper>() }
                         single { mock<GetSessionExpiryUseCase>() }
+                        single { mock<RefreshSessionUseCase>() }
+                        singleOf(::BackendSessionResolver)
                         single { mock<PassphraseMemoryCache>() }
                         single { CreateFolderIdlingResource() }
                         singleOf(::TestCoroutineLaunchContext) bind CoroutineLaunchContext::class

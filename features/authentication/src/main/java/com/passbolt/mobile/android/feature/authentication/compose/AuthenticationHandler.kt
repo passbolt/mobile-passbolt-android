@@ -63,6 +63,8 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun AuthenticationHandler(
+    onAuthenticationDismiss: () -> Unit = {},
+    onMfaClose: () -> Unit = {},
     sessionRefreshTrackingFlow: SessionRefreshTrackingFlow = koinInject(),
     mfaProvidersHandler: MfaProvidersHandler = koinInject(),
     getSessionUseCase: GetSessionUseCase = koinInject(),
@@ -79,6 +81,8 @@ fun AuthenticationHandler(
         ) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
                 sessionRefreshTrackingFlow.notifySessionRefreshed()
+            } else {
+                onAuthenticationDismiss()
             }
         }
 
@@ -134,7 +138,10 @@ fun AuthenticationHandler(
                                 userId = getSelectedAccountUseCase.execute(Unit).selectedAccount,
                             )
                     }
-                    is MfaResult.Closed -> context.startActivity(ActivityIntents.start(context))
+                    is MfaResult.Closed -> {
+                        onMfaClose()
+                        context.startActivity(ActivityIntents.start(context))
+                    }
                 }
             },
         )
