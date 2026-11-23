@@ -184,7 +184,7 @@ class HomeDataInteractor(
 
     private suspend fun establishMetadataKeyTrust() {
         val result = metadataPrivateKeysInteractor.verifyMetadataPrivateKey()
-        Timber.d("Metadata key trust verification during data refresh: $result")
+        Timber.d("Metadata key trust verification during data refresh: ${result::class.simpleName}")
     }
 
     private companion object {
