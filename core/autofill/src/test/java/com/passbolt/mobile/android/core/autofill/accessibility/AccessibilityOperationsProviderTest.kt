@@ -26,6 +26,7 @@ package com.passbolt.mobile.android.core.autofill.accessibility
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.passbolt.mobile.android.common.ResourceDimenProvider
 import com.passbolt.mobile.android.core.autofill.system.AutofillField
 import com.passbolt.mobile.android.core.autofill.system.AutofillHintsFactory
@@ -99,6 +100,168 @@ class AccessibilityOperationsProviderTest {
 
         assertThat(result).isEqualTo("androidapp://com.example.spoofer")
         verify(browserSignatureVerifier, never()).isTrustedBrowser(anyOrNull())
+    }
+
+    @Test
+    fun `getUri adds the https scheme to an address shown without a scheme`() {
+        val root = createBrowserRoot(address = "example.com/login")
+
+        val result = provider.getUri(root)
+
+        assertThat(result).isEqualTo("https://example.com/login")
+    }
+
+    @Test
+    fun `getUri keeps an address shown with the https scheme unchanged`() {
+        val root = createBrowserRoot(address = "https://example.com/login")
+
+        val result = provider.getUri(root)
+
+        assertThat(result).isEqualTo("https://example.com/login")
+    }
+
+    @Test
+    fun `getUri keeps an address shown with the http scheme unchanged`() {
+        val root = createBrowserRoot(address = "http://example.com/login")
+
+        val result = provider.getUri(root)
+
+        assertThat(result).isEqualTo("http://example.com/login")
+    }
+
+    @Test
+    fun `getUri accepts the address forms a browser displays`() {
+        listOf(
+            "localhost:3000",
+            "192.168.1.10:8443/admin",
+            "[::1]:8080",
+            "münchen.de/anmelden",
+            "example.com/search?q={\"a\":\"b|c\"}",
+        ).forEach { address ->
+            val result = provider.getUri(createBrowserRoot(address))
+
+            assertWithMessage(address).that(result).isEqualTo("https://$address")
+        }
+    }
+
+    @Test
+    fun `getUri returns no uri for an address with a scheme other than http or https`() {
+        listOf(
+            "chrome://newtab",
+            "file:///sdcard/Download/page.html",
+            "content://media/external/file/1",
+            "ftp://example.com",
+        ).forEach { address ->
+            val result = provider.getUri(createBrowserRoot(address))
+
+            assertWithMessage(address).that(result).isNull()
+        }
+    }
+
+    @Test
+    fun `getUri returns no uri for a malformed address`() {
+        listOf(
+            "",
+            "Search or type URL",
+            "about:blank",
+            "data:text/html,page",
+            "view-source:https://example.com",
+            "example.com:port",
+            "https://",
+        ).forEach { address ->
+            val result = provider.getUri(createBrowserRoot(address))
+
+            assertWithMessage(address).that(result).isNull()
+        }
+    }
+
+    @Test
+    fun `getUri returns no uri when the address bar of a verified browser has no text`() {
+        val root = createBrowserRoot(address = null)
+
+        val result = provider.getUri(root)
+
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun `needToAutofill accepts another page of the same site`() {
+        val result = provider.needToAutofill("https://example.com/login", "https://example.com/account?tab=1")
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `needToAutofill accepts the same site when only one address states the default port`() {
+        val result = provider.needToAutofill("https://example.com", "https://example.com:443")
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `needToAutofill rejects a site with a different host`() {
+        val result = provider.needToAutofill("https://site-a.example", "https://site-b.example")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects a site with a different scheme`() {
+        val result = provider.needToAutofill("https://example.com", "http://example.com")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects a site with a different port`() {
+        val result = provider.needToAutofill("https://example.com", "https://example.com:8443")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects a different site when the address bar shows the scheme`() {
+        val pendingFillUri = provider.getUri(createBrowserRoot(address = "https://site-a.example/login"))
+        val currentUri = provider.getUri(createBrowserRoot(address = "https://site-b.example/login"))
+
+        val result = provider.needToAutofill(pendingFillUri, currentUri)
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects an app whose package name equals the host of the site`() {
+        val result = provider.needToAutofill("https://example.com/login", "androidapp://example.com")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects a site whose host equals the package name of the app`() {
+        val result = provider.needToAutofill("androidapp://example.com", "https://example.com/login")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill accepts the app the fill was requested from`() {
+        val result = provider.needToAutofill("androidapp://com.example.my_app", "androidapp://com.example.my_app")
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `needToAutofill rejects another app`() {
+        val result = provider.needToAutofill("androidapp://com.example.app", "androidapp://com.example.other")
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `needToAutofill rejects a missing uri`() {
+        assertThat(provider.needToAutofill(null, "https://example.com")).isFalse()
+        assertThat(provider.needToAutofill("https://example.com", null)).isFalse()
+        assertThat(provider.needToAutofill(null, null)).isFalse()
     }
 
     @Test
@@ -253,6 +416,15 @@ class AccessibilityOperationsProviderTest {
 
         assertThat(outcome.exceptionOrNull()).isNull()
         assertThat(outcome.getOrNull()).containsExactly(editText)
+    }
+
+    private fun createBrowserRoot(address: String?): AccessibilityNodeInfo {
+        whenever(browserSignatureVerifier.isTrustedBrowser("com.android.chrome")).thenReturn(true)
+        val addressNode = mock<AccessibilityNodeInfo> { on { text } doReturn address }
+        return mock<AccessibilityNodeInfo> {
+            on { packageName } doReturn "com.android.chrome"
+            on { findAccessibilityNodeInfosByViewId("com.android.chrome:id/url_bar") } doReturn listOf(addressNode)
+        }
     }
 
     private fun createNode(

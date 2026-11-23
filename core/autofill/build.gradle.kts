@@ -13,6 +13,7 @@ dependencies {
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
