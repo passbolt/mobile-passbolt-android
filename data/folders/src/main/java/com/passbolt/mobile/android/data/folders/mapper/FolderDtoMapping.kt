@@ -35,6 +35,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 private val EPOCH: ZonedDateTime = ZonedDateTime.ofInstant(Instant.EPOCH, ZoneOffset.UTC)
+private const val IS_NEWLY_CREATED_FOLDER_SHARED = false
 
 internal fun BasePaginatedResponse<List<FolderResponseDto>>.toFoldersPage(permissionsModelMapper: PermissionsModelMapper): FoldersPage =
     FoldersPage(
@@ -64,7 +65,7 @@ internal fun CreateFolderResponseDto.toFolderModelWithAttributes(
             folderId = id.toString(),
             parentFolderId = parentFolderId?.toString(),
             name = name,
-            isShared = !personal,
+            isShared = IS_NEWLY_CREATED_FOLDER_SHARED,
             permission = permissionsModelMapper.map(permission.type),
             modified = modified?.let(ZonedDateTime::parse) ?: ZonedDateTime.now(),
         ),
