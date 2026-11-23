@@ -64,6 +64,13 @@ dependencies {
     testImplementation(libs.gson)
     testImplementation(libs.json.path)
 
+    androidTestImplementation(platform(libs.koin.bom))
+    androidTestImplementation(libs.koin.test)
+    androidTestImplementation(libs.koin.test.junit)
+    androidTestImplementation(libs.android.tests.runner)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+
     screenshotTestImplementation(project(":screenshottest"))
     screenshotTestImplementation(project(":jsonmodel"))
     screenshotTestImplementation(libs.screenshot.validation.api)

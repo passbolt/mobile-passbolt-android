@@ -201,6 +201,10 @@ class AppNavigator(
         externalDeeplinkHandler.openChromeNativeAutofillSettings(context)
     }
 
+    fun openCredentialProviderSettings(context: Context) {
+        externalDeeplinkHandler.openCredentialProviderSettings(context)
+    }
+
     fun startTextShareSheet(
         context: Context,
         text: String,
@@ -227,5 +231,9 @@ class AppNavigator(
 
     fun openAppOsSettings(context: Context) {
         externalDeeplinkHandler.openAppOsSettings(context)
+    }
+
+    fun openBiometricEnrollment(context: Context) {
+        externalDeeplinkHandler.openBiometricEnrollment(context)
     }
 }

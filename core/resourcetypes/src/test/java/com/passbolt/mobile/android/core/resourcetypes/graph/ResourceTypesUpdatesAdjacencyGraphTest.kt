@@ -27,6 +27,7 @@ import com.google.common.truth.Truth.assertThat
 import com.passbolt.mobile.android.core.resourcetypes.graph.redesigned.ResourceTypesUpdatesAdjacencyGraph
 import com.passbolt.mobile.android.core.resourcetypes.graph.redesigned.UpdateAction
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType
+import com.passbolt.mobile.android.supportedresourceTypes.SupportedContentTypes
 import org.junit.Test
 
 class ResourceTypesUpdatesAdjacencyGraphTest {
@@ -252,5 +253,36 @@ class ResourceTypesUpdatesAdjacencyGraphTest {
                 update = UpdateAction.ADD_PIN_CODE,
             )
         assertThat(newType).isEqualTo(ContentType.V5PinCodeStandalone)
+    }
+
+    @Test
+    fun `actions are correct for v5-passkey`() {
+        val actions = graph.getUpdateActionsMetadata(ContentType.V5Passkey.slug)
+
+        assertThat(actions).hasSize(4)
+        assertThat(actions.map { it.action }).containsExactly(
+            UpdateAction.EDIT_METADATA,
+            UpdateAction.ADD_METADATA_DESCRIPTION,
+            UpdateAction.REMOVE_METADATA_DESCRIPTION,
+            UpdateAction.EDIT_APPEARANCE,
+        )
+    }
+
+    @Test
+    fun `every v5-passkey action stays on v5-passkey`() {
+        val destinations = graph.getUpdateActionsMetadata(ContentType.V5Passkey.slug).map { it.newResourceType }
+
+        assertThat(destinations).isNotEmpty()
+        assertThat(destinations.toSet()).containsExactly(ContentType.V5Passkey)
+    }
+
+    @Test
+    fun `no action on another type transitions to v5-passkey`() {
+        val destinations =
+            (SupportedContentTypes.allSlugs - ContentType.V5Passkey.slug)
+                .flatMap { slug -> graph.getUpdateActionsMetadata(slug).map { it.newResourceType } }
+
+        assertThat(destinations).isNotEmpty()
+        assertThat(destinations).doesNotContain(ContentType.V5Passkey)
     }
 }

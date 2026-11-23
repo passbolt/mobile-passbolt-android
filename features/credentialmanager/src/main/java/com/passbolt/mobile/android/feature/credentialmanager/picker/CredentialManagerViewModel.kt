@@ -1,0 +1,283 @@
+/**
+ * Passbolt - Open source password manager for teams
+ * Copyright (c) 2026 Passbolt SA
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+ * Public License (AGPL) as published by the Free Software Foundation version 3.
+ *
+ * The name "Passbolt" is a registered trademark of Passbolt SA, and Passbolt SA hereby declines to grant a trademark
+ * license to "Passbolt" pursuant to the GNU Affero General Public License version 3 Section 7(e), without a separate
+ * agreement with Passbolt SA.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along with this program. If not,
+ * see GNU Affero General Public License v3 (http://www.gnu.org/licenses/agpl-3.0.html).
+ *
+ * @copyright Copyright (c) Passbolt SA (https://www.passbolt.com)
+ * @license https://opensource.org/licenses/AGPL-3.0 AGPL License
+ * @link https://www.passbolt.com Passbolt (tm)
+ * @since v1.0
+ */
+
+package com.passbolt.mobile.android.feature.credentialmanager.picker
+
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.provider.ProviderCreateCredentialRequest
+import androidx.lifecycle.viewModelScope
+import com.passbolt.mobile.android.core.compose.SideEffectViewModel
+import com.passbolt.mobile.android.core.mvp.authentication.SessionRefreshTrackingFlow
+import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
+import com.passbolt.mobile.android.core.navigation.ActivityIntents.AuthConfig.RefreshPassphrase
+import com.passbolt.mobile.android.core.navigation.ActivityIntents.AuthConfig.RefreshSession
+import com.passbolt.mobile.android.core.navigation.ActivityIntents.AuthConfig.SignIn
+import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCache
+import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.Ready
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.ServerUnavailable
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.SignInRequired
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
+import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentityResolver
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.AuthenticationDismissed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.Initialize
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.MfaClosed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.UserAuthenticated
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyCreation
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyEntry
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.Cancel
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.NavigateToAuth
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.NoLongerMatching
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import timber.log.Timber
+
+internal class CredentialManagerViewModel(
+    private val request: CredentialManagerRequest,
+    private val getSelectedAccountUseCase: GetSelectedAccountUseCase,
+    private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
+    private val callerIdentityResolver: CallerIdentityResolver,
+    private val passkeyRegistrationInteractor: PasskeyRegistrationInteractor,
+    private val passkeyAssertionSigner: PasskeyAssertionSigner,
+    private val systemBiometricUnlock: SystemBiometricUnlock,
+    private val passphraseMemoryCache: PassphraseMemoryCache,
+    private val backendSessionResolver: BackendSessionResolver,
+    private val sessionRefreshTrackingFlow: SessionRefreshTrackingFlow,
+    private val coroutineLaunchContext: CoroutineLaunchContext,
+) : SideEffectViewModel<CredentialManagerState, CredentialManagerSideEffect>(CredentialManagerState()) {
+    private var isInitialized = false
+
+    @Volatile
+    private var ceremony: Job? = null
+
+    fun onIntent(intent: CredentialManagerIntent) {
+        when (intent) {
+            Initialize -> initialize()
+            UserAuthenticated -> userAuthenticated()
+            AuthenticationDismissed -> authenticationDismissed()
+            MfaClosed -> mfaClosed()
+        }
+    }
+
+    private fun initialize() {
+        if (isInitialized) {
+            return
+        }
+        isInitialized = true
+        viewModelScope.launch(coroutineLaunchContext.io) {
+            val selectedAccount = getSelectedAccountUseCase.execute(Unit).selectedAccount
+            when {
+                selectedAccount == null -> {
+                    Timber.d("[CredMan] No selected account, cancelling the %s request", request.kind)
+                    systemBiometricUnlock.discardUnusedCipher()
+                    emitSideEffect(Cancel)
+                }
+                !isResolvable(request) -> {
+                    Timber.d("[CredMan] The passkey entry does not resolve to a local passkey, cancelling")
+                    systemBiometricUnlock.discardUnusedCipher()
+                    emitSideEffect(Cancel)
+                }
+                systemBiometricUnlock.unlock(selectedAccount, request.biometricPromptResult) -> verifiedBySystemPrompt()
+                else -> emitSideEffect(verificationSideEffect())
+            }
+        }
+    }
+
+    private suspend fun verifiedBySystemPrompt() {
+        when (backendSessionResolver.resolve()) {
+            Ready -> {
+                Timber.d("[CredMan] System biometric prompt verified the user, the %s ceremony started without a screen", request.kind)
+                startCeremony()
+            }
+            SignInRequired -> {
+                Timber.d("[CredMan] System biometric prompt verified the user, backend session needs a sign in, refreshing the session")
+                emitSideEffect(NavigateToAuth(RefreshSession))
+            }
+            ServerUnavailable -> {
+                Timber.w("[CredMan] The server is unavailable after the system biometric prompt, failing the %s request", request.kind)
+                emitSideEffect(ReturnFailure(ceremonyFailure()))
+            }
+        }
+    }
+
+    private suspend fun isResolvable(request: CredentialManagerRequest): Boolean =
+        when (request) {
+            is PasskeyCreation -> true
+            is PasskeyEntry -> passkeyCandidatesProvider.passkeyById(request.resourceId) != null
+        }
+
+    private suspend fun verificationSideEffect(): CredentialManagerSideEffect =
+        if (!passphraseMemoryCache.hasPassphrase()) {
+            Timber.d("[CredMan] No cached passphrase, verifying the user with a sign in")
+            NavigateToAuth(SignIn)
+        } else {
+            when (backendSessionResolver.resolve()) {
+                Ready -> {
+                    Timber.d("[CredMan] Passphrase cached and backend session valid, verifying the user with a passphrase refresh")
+                    NavigateToAuth(RefreshPassphrase)
+                }
+                SignInRequired -> {
+                    Timber.d("[CredMan] Passphrase cached, backend session needs a sign in, verifying with a session refresh")
+                    NavigateToAuth(RefreshSession)
+                }
+                ServerUnavailable -> {
+                    Timber.w("[CredMan] The server is unavailable, failing the %s request before verification", request.kind)
+                    ReturnFailure(ceremonyFailure())
+                }
+            }
+        }
+
+    private fun ceremonyFailure(): PasskeyFailure =
+        when (request) {
+            is PasskeyCreation -> PASSKEY_SAVE_FAILED
+            is PasskeyEntry -> SECRET_FETCH_FAILURE
+        }
+
+    private fun userAuthenticated() {
+        if (ceremony != null) {
+            Timber.d("[CredMan] The %s ceremony already started, ignoring a repeated verification", request.kind)
+            return
+        }
+        Timber.d("[CredMan] User verified, the %s ceremony started", request.kind)
+        startCeremony()
+    }
+
+    private fun startCeremony() {
+        updateViewState { copy(showProgress = true) }
+        ceremony =
+            viewModelScope.launch(coroutineLaunchContext.io) {
+                val outcome =
+                    try {
+                        when (request) {
+                            is PasskeyCreation -> registrationOutcome(request.request)
+                            is PasskeyEntry -> assertionOutcome(request)
+                        }
+                    } finally {
+                        updateViewState { copy(showProgress = false) }
+                    }
+                emitSideEffect(outcome)
+            }
+    }
+
+    private suspend fun registrationOutcome(providerRequest: ProviderCreateCredentialRequest): CredentialManagerSideEffect {
+        val callingRequest = providerRequest.callingRequest as? CreatePublicKeyCredentialRequest
+        if (callingRequest == null) {
+            Timber.w("[CredMan] The creation request is not a passkey request, cancelling")
+            return Cancel
+        }
+        val callerIdentity = callerIdentityResolver.resolve(providerRequest.callingAppInfo)
+        if (callerIdentity == null) {
+            Timber.w("[CredMan] The caller of the creation request cannot be identified, cancelling")
+            return Cancel
+        }
+        val registration = ceremonyOutcome { passkeyRegistrationInteractor.register(callingRequest.requestJson, callerIdentity) }
+        return when (registration) {
+            is Registered -> ReturnResponse(registration.responseJson)
+            is Refused -> ReturnFailure(registration.failure)
+            TypeNoLongerOffered, MalformedRequest, null -> Cancel
+        }
+    }
+
+    private suspend fun assertionOutcome(entry: PasskeyEntry): CredentialManagerSideEffect {
+        val credentialOptions = entry.request.credentialOptions
+        val option = credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
+        if (option == null) {
+            Timber.w("[CredMan] The get request carries no passkey option, cancelling")
+            return Cancel
+        }
+        val callerIdentity = callerIdentityResolver.resolve(entry.request.callingAppInfo)
+        if (callerIdentity == null) {
+            Timber.w("[CredMan] The caller of the get request cannot be identified, cancelling")
+            return Cancel
+        }
+        val assertion =
+            ceremonyOutcome {
+                passkeyAssertionSigner.sign(
+                    resourceId = entry.resourceId,
+                    requestJson = option.requestJson,
+                    suppliedClientDataHash = option.clientDataHash,
+                    callerIdentity = callerIdentity,
+                )
+            }
+        return when (assertion) {
+            is Signed -> ReturnResponse(assertion.responseJson)
+            is PasskeyAssertion.Refused -> ReturnFailure(assertion.failure)
+            NoLongerMatching, PasskeyAssertion.MalformedRequest, null -> Cancel
+        }
+    }
+
+    private suspend fun <OUTCOME> ceremonyOutcome(ceremony: suspend () -> OUTCOME): OUTCOME? =
+        try {
+            ceremony()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Timber.e(exception, "[CredMan] The %s ceremony failed unexpectedly, cancelling", request.kind)
+            null
+        }
+
+    private fun authenticationDismissed() {
+        val runningCeremony = ceremony
+        when {
+            runningCeremony == null -> {
+                Timber.d("[CredMan] Authentication dismissed, cancelling the %s request", request.kind)
+                emitSideEffect(Cancel)
+            }
+            runningCeremony.isActive -> {
+                Timber.d("[CredMan] Re-authentication dismissed, cancelling the %s ceremony", request.kind)
+                abandon(runningCeremony)
+                emitSideEffect(Cancel)
+            }
+            else -> Timber.d("[CredMan] Authentication dismissed after the %s ceremony ended, ignoring", request.kind)
+        }
+    }
+
+    private fun mfaClosed() {
+        val runningCeremony = ceremony
+        if (runningCeremony?.isActive == true) {
+            Timber.w("[CredMan] MFA closed, failing the %s ceremony", request.kind)
+            abandon(runningCeremony)
+            emitSideEffect(ReturnFailure(ceremonyFailure()))
+        } else {
+            Timber.d("[CredMan] MFA closed outside a running %s ceremony, ignoring", request.kind)
+        }
+    }
+
+    private fun abandon(runningCeremony: Job) {
+        runningCeremony.cancel()
+        updateViewState { copy(showProgress = false) }
+        sessionRefreshTrackingFlow.notifySessionRefreshAbandoned()
+    }
+}

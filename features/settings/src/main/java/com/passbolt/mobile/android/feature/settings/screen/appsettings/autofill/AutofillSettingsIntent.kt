@@ -30,6 +30,12 @@ sealed interface AutofillSettingsIntent {
 
     data object ToggleChromeNativeAutofill : AutofillSettingsIntent
 
+    data object ToggleCredentialProvider : AutofillSettingsIntent
+
+    data class CredentialProviderPickerResult(
+        val isResultOk: Boolean,
+    ) : AutofillSettingsIntent
+
     data object ToggleAccessibilityAutofill : AutofillSettingsIntent
 
     data object UpdateAutofillState : AutofillSettingsIntent

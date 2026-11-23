@@ -1,0 +1,256 @@
+/**
+ * Passbolt - Open source password manager for teams
+ * Copyright (c) 2026 Passbolt SA
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+ * Public License (AGPL) as published by the Free Software Foundation version 3.
+ *
+ * The name "Passbolt" is a registered trademark of Passbolt SA, and Passbolt SA hereby declines to grant a trademark
+ * license to "Passbolt" pursuant to the GNU Affero General Public License version 3 Section 7(e), without a separate
+ * agreement with Passbolt SA.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along with this program. If not,
+ * see GNU Affero General Public License v3 (http://www.gnu.org/licenses/agpl-3.0.html).
+ *
+ * @copyright Copyright (c) Passbolt SA (https://www.passbolt.com)
+ * @license https://opensource.org/licenses/AGPL-3.0 AGPL License
+ * @link https://www.passbolt.com Passbolt (tm)
+ * @since v1.0
+ */
+
+package com.passbolt.mobile.android.feature.credentialmanager.picker
+
+import com.passbolt.mobile.android.common.extension.erase
+import com.passbolt.mobile.android.core.webauthn.NewPasskeySecret
+import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
+import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
+import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
+import com.passbolt.mobile.android.core.webauthn.PassboltAaguid
+import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptions
+import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
+import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
+import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteria
+import com.passbolt.mobile.android.core.webauthn.PasskeySecretEncoder
+import com.passbolt.mobile.android.core.webauthn.RegistrationResponseBuilder
+import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
+import com.passbolt.mobile.android.core.webauthn.toBase64Url
+import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.CannotCreateWithCurrentConfig
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.CryptoFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.Failure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.FetchFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.JsonSchemaValidationFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyDeleted
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyModified
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyVerificationFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.PermissionsDrifted
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.ShareFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.SimulateShareFailure
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.Success
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.Unauthorized
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionsInteractor
+import com.passbolt.mobile.android.domain.secrets.model.SecretJsonModel
+import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
+import com.passbolt.mobile.android.feature.credentialmanager.CallerVerifier
+import com.passbolt.mobile.android.feature.credentialmanager.OwnServerMatcher
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
+import com.passbolt.mobile.android.ui.MetadataJsonModel
+import kotlinx.coroutines.flow.single
+import timber.log.Timber
+import java.security.PrivateKey
+
+internal class PasskeyRegistrationInteractor(
+    private val passkeyCreationOptionsParser: PasskeyCreationOptionsParser,
+    private val callerVerifier: CallerVerifier,
+    private val ownServerMatcher: OwnServerMatcher,
+    private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
+    private val resourceAccessInteractor: ResourceAccessInteractor,
+    private val passkeyKeyMaterialGenerator: PasskeyKeyMaterialGenerator,
+    private val passkeySecretEncoder: PasskeySecretEncoder,
+    private val resourceCreateActionsInteractor: ResourceCreateActionsInteractor,
+    private val registrationResponseBuilder: RegistrationResponseBuilder,
+) {
+    suspend fun register(
+        requestJson: String,
+        callerIdentity: CallerIdentity,
+    ): PasskeyRegistrationResult =
+        when (val parsed = passkeyCreationOptionsParser.parse(requestJson, callerIdentity.caller)) {
+            is Parsed -> register(parsed.options, callerIdentity)
+            RelyingPartyIdMissing -> {
+                Timber.w("[CredMan] Registration refused: the creation request names no relying party id")
+                Refused(RELYING_PARTY_NOT_ALLOWED)
+            }
+            Malformed -> {
+                Timber.w("[CredMan] Registration cancelled: the creation request is malformed")
+                MalformedRequest
+            }
+        }
+
+    private suspend fun register(
+        options: PasskeyCreationOptions,
+        callerIdentity: CallerIdentity,
+    ): PasskeyRegistrationResult {
+        val refusal = firstRefusal(options, callerIdentity)
+        return if (refusal == null) {
+            createAndAttest(options, callerIdentity.caller)
+        } else {
+            Timber.w("[CredMan] Registration refused: %s", refusal)
+            Refused(refusal)
+        }
+    }
+
+    private suspend fun firstRefusal(
+        options: PasskeyCreationOptions,
+        callerIdentity: CallerIdentity,
+    ): PasskeyFailure? =
+        when {
+            !options.acceptsEs256() -> ALGORITHM_NOT_SUPPORTED
+            !callerVerifier.isAllowed(options.rpId, callerIdentity) -> RELYING_PARTY_NOT_ALLOWED
+            ownServerMatcher.matches(options.rpId) -> OWN_SERVER_REFUSED
+            isExcludedCredentialHeld(options) -> PASSKEY_ALREADY_EXISTS
+            !canCreateAtRoot() -> PASSKEY_SAVE_FAILED
+            else -> null
+        }
+
+    private suspend fun isExcludedCredentialHeld(options: PasskeyCreationOptions): Boolean =
+        options.excludedCredentialIds.isNotEmpty() &&
+            passkeyCandidatesProvider
+                .passkeysMatching(PasskeyMatchCriteria(options.rpId.lowercase(), options.excludedCredentialIds))
+                .isNotEmpty()
+
+    private suspend fun canCreateAtRoot(): Boolean =
+        resourceAccessInteractor.canCreateResource(folderId = null).also { isAllowed ->
+            if (!isAllowed) {
+                Timber.w("[CredMan] The selected account cannot create resources at the root")
+            }
+        }
+
+    private suspend fun createAndAttest(
+        options: PasskeyCreationOptions,
+        caller: WebAuthnCaller,
+    ): PasskeyRegistrationResult {
+        val keyPair = passkeyKeyMaterialGenerator.generateKeyPair()
+        val credentialId = passkeyKeyMaterialGenerator.generateCredentialId()
+        val storedRelyingPartyId = options.rpId.lowercase()
+        val storedCredentialId = credentialId.toBase64Url()
+        val metadata = passkeyMetadata(options, storedRelyingPartyId, storedCredentialId)
+        val secret = passkeySecret(storedRelyingPartyId, storedCredentialId, keyPair.private)
+        Timber.d("[CredMan] Key material generated, creating the passkey resource")
+        return when (createResource(metadata, secret)) {
+            is Success ->
+                Registered(
+                    registrationResponseBuilder.build(
+                        options = options,
+                        caller = caller,
+                        aaguid = PassboltAaguid.bytes(),
+                        credentialId = credentialId,
+                        publicKey = keyPair.public,
+                    ),
+                ).also { Timber.d("[CredMan] Registration response built, returning the passkey to the caller") }
+            is CannotCreateWithCurrentConfig -> TypeNoLongerOffered
+            else -> Refused(PASSKEY_SAVE_FAILED)
+        }
+    }
+
+    private suspend fun createResource(
+        metadata: MetadataJsonModel,
+        secret: SecretJsonModel,
+    ): ResourceCreateActionResult {
+        val result =
+            resourceCreateActionsInteractor
+                .createGenericResource(
+                    contentType = V5Passkey,
+                    resourceParentFolderId = null,
+                    metadataJsonModel = metadata,
+                    secretJsonModel = secret,
+                ).single()
+        logCreationOutcome(result)
+        return result
+    }
+
+    private fun logCreationOutcome(result: ResourceCreateActionResult) {
+        when (result) {
+            is Success ->
+                Timber.d("[CredMan] Passkey resource created on the server, building the registration response")
+            is Failure ->
+                Timber.e("[CredMan] Passkey resource creation failed on the server or the network")
+            is CryptoFailure ->
+                Timber.e("[CredMan] Passkey resource creation failed: encryption failure")
+            is JsonSchemaValidationFailure ->
+                Timber.e("[CredMan] Passkey resource creation failed: schema validation of the %s", result.entity)
+            is CannotCreateWithCurrentConfig ->
+                Timber.w("[CredMan] Passkey resource not created: the passkey type is no longer offered, cancelling")
+            is Unauthorized ->
+                Timber.e("[CredMan] Passkey resource creation failed: the session is not valid")
+            is MetadataKeyModified ->
+                Timber.e("[CredMan] Passkey resource creation failed: the metadata key changed, review it in the app")
+            is MetadataKeyDeleted ->
+                Timber.e("[CredMan] Passkey resource creation failed: the trusted metadata key was deleted, review it in the app")
+            is MetadataKeyVerificationFailure ->
+                Timber.e("[CredMan] Passkey resource creation failed: the metadata key could not be verified")
+            is FetchFailure, is ShareFailure, is SimulateShareFailure ->
+                Timber.e("[CredMan] Passkey resource created but sharing it with the folder recipients failed")
+            is PermissionsDrifted ->
+                Timber.e("[CredMan] Passkey resource created but the folder permissions drifted")
+        }
+    }
+
+    private fun passkeyMetadata(
+        options: PasskeyCreationOptions,
+        storedRelyingPartyId: String,
+        storedCredentialId: String,
+    ): MetadataJsonModel =
+        MetadataJsonModel.empty().apply {
+            name = options.rpName ?: options.rpId
+            username = options.userName.orEmpty()
+            uris = listOf("$RELYING_PARTY_URI_SCHEME$storedRelyingPartyId")
+            rpId = storedRelyingPartyId
+            credentialId = storedCredentialId
+            userHandle = options.userHandle
+        }
+
+    private fun passkeySecret(
+        storedRelyingPartyId: String,
+        storedCredentialId: String,
+        privateKey: PrivateKey,
+    ): SecretJsonModel {
+        val pkcs8PrivateKey = privateKey.encoded
+        val credWithUv = passkeyKeyMaterialGenerator.generateHmacSeed()
+        val credWithoutUv = passkeyKeyMaterialGenerator.generateHmacSeed()
+        return try {
+            SecretJsonModel(
+                passkeySecretEncoder.encode(
+                    NewPasskeySecret(
+                        rpId = storedRelyingPartyId,
+                        credentialId = storedCredentialId,
+                        pkcs8PrivateKey = pkcs8PrivateKey,
+                        credWithUv = credWithUv,
+                        credWithoutUv = credWithoutUv,
+                    ),
+                ),
+            )
+        } finally {
+            pkcs8PrivateKey.erase()
+            credWithUv.erase()
+            credWithoutUv.erase()
+        }
+    }
+
+    private companion object {
+        private const val RELYING_PARTY_URI_SCHEME = "https://"
+    }
+}

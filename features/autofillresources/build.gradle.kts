@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":gopenpgp"))
     implementation(project(":notifications"))
     implementation(project(":autofill"))
+    implementation(project(":credentialmanager"))
     implementation(project(":jsonmodel"))
     implementation(project(":entity"))
     implementation(project(":otpcore"))

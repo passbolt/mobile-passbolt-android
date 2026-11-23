@@ -53,6 +53,12 @@ class SecretJsonModel(
 
     var pinCode: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "pin_code")
 
+    var privateKey: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "private_key")
+
+    var rpId: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "rp_id")
+
+    var credentialId: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "credential_id")
+
     fun getPassword(contentType: ContentType): String? =
         when (contentType) {
             ContentType.PasswordString, ContentType.V5PasswordString -> password

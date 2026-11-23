@@ -23,7 +23,13 @@
 
 package com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,10 +80,14 @@ import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateUp
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderPicker
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderSettings
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.ShowErrorSnackBar
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.CredentialProviderPickerResult
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.GoBack
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleChromeNativeAutofill
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleCredentialProvider
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.UpdateAutofillState
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.conflict.AutofillConflictBanner
@@ -96,6 +106,10 @@ internal fun AutofillSettingsScreen(
     val state = viewModel.viewState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val credentialProviderPickerLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            viewModel.onIntent(CredentialProviderPickerResult(isResultOk = it.resultCode == Activity.RESULT_OK))
+        }
 
     AutofillSettingsScreen(
         state = state.value,
@@ -113,6 +127,14 @@ internal fun AutofillSettingsScreen(
             NavigateToEncourageAccessibilityAutofill -> navigator.navigateToKey(EncourageAccessibilityAutofill)
             NavigateToAccessibilityPoliciesConsent -> navigator.navigateToKey(AccessibilityPoliciesConsent)
             NavigateToChromeNativeAutofill -> navigator.openChromeNativeAutofillSettings(context)
+            OpenCredentialProviderSettings -> navigator.openCredentialProviderSettings(context)
+            OpenCredentialProviderPicker ->
+                credentialProviderPickerLauncher.launch(
+                    Intent(
+                        Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                        Uri.fromParts("package", context.packageName, null),
+                    ),
+                )
             is ShowErrorSnackBar ->
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(getSnackbarMessage(context, it.type), duration = SnackbarDuration.Short)
@@ -148,10 +170,11 @@ private fun getSnackbarMessage(
     }
 
 @Composable
-private fun AutofillSettingsScreen(
+fun AutofillSettingsScreen(
     state: AutofillSettingsState,
     snackbarHostState: SnackbarHostState,
     onIntent: (AutofillSettingsIntent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val titleColor =
         if (state.isAutofillConflictDetected) {
@@ -161,7 +184,7 @@ private fun AutofillSettingsScreen(
         }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         topBar = {
             TitleAppBar(
                 navigationIcon = { BackNavigationIcon(onBackClick = { onIntent(GoBack) }) },
@@ -254,6 +277,22 @@ private fun AutofillSettingsScreen(
                     isChecked = state.isAccessibilityAutofillChecked,
                     onClick = { onIntent(ToggleAccessibilityAutofill) },
                     titleColor = titleColor,
+                )
+
+                SwitchWithDescriptionItem(
+                    title = stringResource(LocalizationR.string.settings_credential_provider),
+                    description = stringResource(LocalizationR.string.settings_credential_provider_description),
+                    isChecked = state.isCredentialProviderChecked,
+                    additionalDescription =
+                        when {
+                            !state.isCredentialProviderSupported ->
+                                stringResource(LocalizationR.string.settings_credential_provider_not_supported)
+                            state.isAutofillServiceWithoutCredentialProvider ->
+                                stringResource(LocalizationR.string.settings_credential_provider_autofill_only)
+                            else -> null
+                        },
+                    onClick = { onIntent(ToggleCredentialProvider) },
+                    isEnabled = state.isCredentialProviderSupported,
                 )
             }
         },

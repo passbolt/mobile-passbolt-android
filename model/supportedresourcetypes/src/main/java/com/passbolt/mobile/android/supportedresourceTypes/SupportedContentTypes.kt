@@ -31,6 +31,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFi
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5DefaultWithTotp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PinCodeStandalone
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
@@ -46,6 +47,7 @@ private const val V5_PASSWORD_STRING_SLUG = "v5-password-string"
 private const val V5_CUSTOM_FIELDS = "v5-custom-fields"
 private const val V5_NOTE = "v5-note"
 private const val V5_PIN_CODE_SLUG = "v5-pin-code"
+private const val V5_PASSKEY_SLUG = "v5-passkey"
 
 sealed class ContentType(
     val slug: String,
@@ -72,9 +74,13 @@ sealed class ContentType(
 
     data object V5PinCodeStandalone : ContentType(V5_PIN_CODE_SLUG)
 
+    data object V5Passkey : ContentType(V5_PASSKEY_SLUG)
+
     fun isSimplePassword() = this == PasswordString || this == V5PasswordString
 
     fun isStandalonePinCode() = this == V5PinCodeStandalone
+
+    fun isPasskey() = this == V5Passkey
 
     fun isV5() = this.slug in SupportedContentTypes.v5Slugs
 
@@ -109,6 +115,7 @@ sealed class ContentType(
                 V5CustomFields,
                 V5Note,
                 V5PinCodeStandalone,
+                V5Passkey,
             )
 
     fun hasPinCode() = this == V5PinCodeStandalone
@@ -133,6 +140,7 @@ sealed class ContentType(
                 V5Default,
                 V5DefaultWithTotp,
                 V5PasswordString,
+                V5Passkey,
             )
 
     fun hasCustomFields() =
@@ -157,6 +165,7 @@ sealed class ContentType(
                 V5_CUSTOM_FIELDS -> V5CustomFields
                 V5_NOTE -> V5Note
                 V5_PIN_CODE_SLUG -> V5PinCodeStandalone
+                V5_PASSKEY_SLUG -> V5Passkey
                 else -> throw IllegalArgumentException("Unsupported content type slug: $slug")
             }
     }
@@ -178,9 +187,11 @@ object SupportedContentTypes {
             V5CustomFields,
             V5Note,
             V5PinCodeStandalone,
+            V5Passkey,
         ).map { it.slug }.toSet()
 
-    val autofillSlugs = homeSlugs - setOf(V5PinCodeStandalone.slug, V5CustomFields.slug, V5Note.slug)
+    val autofillSlugs =
+        homeSlugs - setOf(V5PinCodeStandalone.slug, V5CustomFields.slug, V5Note.slug, V5Passkey.slug)
 
     val totpSlugs =
         setOf(
@@ -209,6 +220,7 @@ object SupportedContentTypes {
             V5CustomFields,
             V5Note,
             V5PinCodeStandalone,
+            V5Passkey,
         ).map { it.slug }.toSet()
 
     val resourcesSlugsSupportingExpiry =
@@ -222,5 +234,6 @@ object SupportedContentTypes {
             V5CustomFields,
             V5Note,
             V5PinCodeStandalone,
+            V5Passkey,
         )
 }

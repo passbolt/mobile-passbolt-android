@@ -52,4 +52,24 @@ class EncouragementsInteractor(
             userId,
         )
     }
+
+    fun shouldShowCredentialProviderEncouragement(): Boolean {
+        val userId = requireNotNull(getSelectedAccountUseCase.execute(Unit).selectedAccount)
+        val wasCredentialProviderDialogShown =
+            accountPreferencesRepository
+                .getAccountFlags(userId)
+                .wasCredentialProviderDialogShown
+
+        return !wasCredentialProviderDialogShown &&
+            autofillInformationProvider.isCredentialProviderSupported() &&
+            !autofillInformationProvider.isPassboltCredentialProviderSet()
+    }
+
+    fun credentialProviderEncouragementShown() {
+        val userId = requireNotNull(getSelectedAccountUseCase.execute(Unit).selectedAccount)
+        accountPreferencesRepository.updateAccountFlags(
+            AccountFlagsUpdate(wasCredentialProviderDialogShown = true),
+            userId,
+        )
+    }
 }

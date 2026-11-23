@@ -49,8 +49,14 @@ dependencies {
     implementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.activity)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(project(":commontest"))
+
+    androidTestImplementation(libs.android.tests.runner)
+    androidTestImplementation(libs.truth)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 
     screenshotTestImplementation(project(":screenshottest"))
     screenshotTestImplementation(libs.screenshot.validation.api)

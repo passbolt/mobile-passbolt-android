@@ -50,7 +50,7 @@ class CreateResourceMoreMenuModelUseCase(
         return Output(
             ResourceMoreMenuModel(
                 title = resource.metadataJsonModel.name,
-                canCopy = isCopyRbacAllowed,
+                canCopy = isCopyRbacAllowed && !contentType.isPasskey(),
                 canDelete = resource.permission in WRITE_PERMISSIONS,
                 canEdit = resource.permission in WRITE_PERMISSIONS,
                 canShare = isShareRbacAllowed && resource.permission == ResourcePermission.OWNER,

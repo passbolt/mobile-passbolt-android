@@ -1,6 +1,5 @@
 package com.passbolt.mobile.android.feature.resourcedetails.details.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -102,18 +101,9 @@ internal fun MetadataSection(
             }
 
             expiry?.let {
-                val expiryText =
-                    DateUtils
-                        .getRelativeTimeSpanString(
-                            it.toInstant().toEpochMilli(),
-                            ZonedDateTime.now().toInstant().toEpochMilli(),
-                            DateUtils.MINUTE_IN_MILLIS,
-                            DateUtils.FORMAT_ABBREV_RELATIVE,
-                        ).toString()
-
                 ItemWithHeader(
                     headerText = stringResource(LocalizationR.string.resource_details_expiry_header),
-                    value = expiryText,
+                    value = it.toRelativeTimeText(),
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }

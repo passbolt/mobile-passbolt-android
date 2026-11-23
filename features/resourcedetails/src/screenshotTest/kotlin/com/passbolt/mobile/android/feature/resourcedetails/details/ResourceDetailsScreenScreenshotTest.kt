@@ -37,11 +37,12 @@ private fun resourceModel(
     metadataJson: String,
     expiry: ZonedDateTime? = null,
     favouriteId: String? = null,
+    slug: String = "v5-default",
 ): ResourceUiModel =
     ResourceUiModel(
         resourceId = "resource-1",
         resourceTypeId = "resource-type-1",
-        slug = "v5-default",
+        slug = slug,
         folderId = null,
         permission = OWNER,
         favouriteId = favouriteId,
@@ -57,6 +58,23 @@ private val fullResourceModel =
         metadataJson =
             """{"name": "Passbolt Cloud", "username": "ada@passbolt.com", "description": "Company password manager account."}""",
         favouriteId = "favourite-1",
+    )
+
+private val passkeyResourceModel =
+    resourceModel(
+        slug = "v5-passkey",
+        metadataJson =
+            """
+            {
+                "name": "Passbolt Local",
+                "username": "ada@passbolt.com",
+                "uris": ["https://passbolt.local"],
+                "rp_id": "passbolt.local",
+                "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                "user_handle": "dXNlci1oYW5kbGU",
+                "description": "Sign in to the local instance."
+            }
+            """.trimIndent(),
     )
 
 private val ownerPermission =
@@ -131,6 +149,25 @@ private fun fullState(resourceModel: ResourceUiModel = fullResourceModel) =
             ),
     )
 
+private fun passkeyState() =
+    ResourceDetailsState(
+        resourceData = ResourceData(resourceModel = passkeyResourceModel),
+        metadataData =
+            MetadataData(
+                showMetadataDescriptionItem = true,
+                canViewTags = true,
+                tags = listOf("work"),
+                canViewLocation = true,
+                locationPath = listOf("Projects", "Mobile"),
+                mainUri = "https://passbolt.local",
+            ),
+        sharedWithData =
+            SharedWithData(
+                canViewPermissions = true,
+                permissions = listOf(ownerPermission, groupPermission),
+            ),
+    )
+
 private val screenshotKoin =
     ensureScreenshotKoinStarted(
         jsonModelModule,
@@ -190,6 +227,14 @@ fun ResourceDetailsScreenExpiredScreenshot() {
                     ),
             ),
     )
+}
+
+@PreviewTest
+@Preview(showBackground = true, widthDp = SCREEN_WIDTH_DP, heightDp = TALL_SCREEN_HEIGHT_DP)
+@PreviewWrapper(PassboltEdgeToEdgePreviewWrapper::class)
+@Composable
+fun ResourceDetailsScreenPasskeyScreenshot() {
+    ResourceDetailsScreenUnderTest(state = passkeyState())
 }
 
 @PreviewTest

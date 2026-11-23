@@ -32,6 +32,7 @@ fun Module.confirmPermissionsModule() {
             confirmMode = params.get(),
             driftedEntityNames = params.getOrNull(),
             createPermissionsSnapshotInteractor = get(),
+            getLocalResourceUseCase = get(),
             resourceShareActionsInteractor = get(),
             metadataPrivateKeysHelperInteractor = get(),
             getPermissionsSnapshotUseCase = get(),

@@ -7,6 +7,7 @@ plugins {
 dependencies {
     implementation(project(":localization"))
     implementation(project(":uimodel"))
+    implementation(project(":jsonmodel"))
     implementation(project(":common"))
     implementation(project(":testtags"))
 

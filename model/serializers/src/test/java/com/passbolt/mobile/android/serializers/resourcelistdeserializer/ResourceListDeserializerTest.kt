@@ -43,6 +43,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFi
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5DefaultWithTotp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
 import com.passbolt.mobile.android.ui.ResourceTypeModel
@@ -132,6 +133,10 @@ class ResourceListDeserializerTest : KoinTest {
             on { schemaForResource(V5Note.slug) } doReturn
                 SchemaStore().loadSchema(
                     this::class.java.getResource("/v5-note-resource-schema.json"),
+                )
+            on { schemaForResource(V5Passkey.slug) } doReturn
+                SchemaStore().loadSchema(
+                    this::class.java.getResource("/v5-passkey-resource-schema.json"),
                 )
         }
     }
@@ -1060,6 +1065,165 @@ class ResourceListDeserializerTest : KoinTest {
         assertThat(resulList[0].id).isEqualTo(validResources[0].id)
     }
 
+    @Test
+    fun `resources with invalid fields for v5 passkey type should be filtered`() {
+        mockIdToSlugMappingUseCase.stub {
+            on { execute(Unit) }.doReturn(
+                GetResourceTypeIdToSlugMappingUseCase.Output(
+                    mapOf(testedResourceTypeUuid to V5Passkey.slug),
+                ),
+            )
+        }
+        val resources =
+            listOf(
+                ResourceResponseV5Dto(
+                    id = UUID.randomUUID(),
+                    resourceTypeId = testedResourceTypeUuid,
+                    resourceFolderId = null,
+                    permission = PermissionDto(UUID.randomUUID(), 1, "", UUID.randomUUID(), "", UUID.randomUUID(), "", ""),
+                    favorite = null,
+                    modified = "",
+                    tags = emptyList(),
+                    permissions = emptyList(),
+                    expired = null,
+                    metadataKeyType = MetadataKeyTypeDto.SHARED,
+                    metadata = "encrypted metadata",
+                    metadataKeyId = UUID.randomUUID(),
+                ),
+            )
+        val invalidMetadata =
+            listOf(
+                passkeyMetadata(name = null),
+                passkeyMetadata(username = null),
+                passkeyMetadata(username = "null"),
+                passkeyMetadata(objectType = "\"PASSBOLT_SECRET_DATA\""),
+                passkeyMetadata(rpId = null),
+                passkeyMetadata(rpId = "null"),
+                passkeyMetadata(rpId = "\"\""),
+                passkeyMetadata(rpId = "\"Example.com\""),
+                passkeyMetadata(rpId = "\"https://example.com\""),
+                passkeyMetadata(rpId = "\"example.com/login\""),
+                passkeyMetadata(rpId = "\"example.com:8443\""),
+                passkeyMetadata(rpId = "\"${"a".repeat(V5_PASSKEY_RP_ID_MAX_LENGTH + 1)}\""),
+                passkeyMetadata(uris = """["${"a".repeat(V5_PASSKEY_URI_MAX_LENGTH + 1)}"]"""),
+                passkeyMetadata(uris = List(V5_PASSKEY_URIS_MAX_ITEMS + 1) { "\"https://example.com\"" }.joinToString(",", "[", "]")),
+                passkeyMetadata(credentialId = null),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH - 1)}\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH + 1)}\""),
+                passkeyMetadata(credentialId = "\"Y3JlZGVudGlhbC1pZC0wMQ==\""),
+                passkeyMetadata(credentialId = "\"Y3JlZGVudGlhbC1pZC0wM+/\""),
+                passkeyMetadata(userHandle = null),
+                passkeyMetadata(userHandle = "null"),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH - 1)}\""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH + 1)}\""),
+                passkeyMetadata(userHandle = "\"dXNlci1oYW5kbGU=\""),
+            )
+
+        val results =
+            invalidMetadata.map { metadata ->
+                mockMetadataDecryptor.stub {
+                    on { decryptMetadata(any()) }.doReturn(MetadataDecryptor.Output.Success(metadata))
+                }
+                gson.fromJson<List<ResourceResponseDto>>(
+                    gson.toJson(resources),
+                    object : TypeToken<List<@JvmSuppressWildcards ResourceResponseDto>>() {}.type,
+                )
+            }
+
+        assertThat(results.flatten()).isEmpty()
+    }
+
+    @Test
+    fun `resources with valid fields for v5 passkey type should not be filtered`() {
+        mockIdToSlugMappingUseCase.stub {
+            on { execute(Unit) }.doReturn(
+                GetResourceTypeIdToSlugMappingUseCase.Output(
+                    mapOf(testedResourceTypeUuid to V5Passkey.slug),
+                ),
+            )
+        }
+        val validResources =
+            listOf(
+                ResourceResponseV5Dto(
+                    id = UUID.randomUUID(),
+                    resourceTypeId = testedResourceTypeUuid,
+                    resourceFolderId = null,
+                    permission = PermissionDto(UUID.randomUUID(), 1, "", UUID.randomUUID(), "", UUID.randomUUID(), "", ""),
+                    favorite = null,
+                    modified = "",
+                    tags = emptyList(),
+                    permissions = emptyList(),
+                    expired = null,
+                    metadataKeyType = MetadataKeyTypeDto.SHARED,
+                    metadata = "encrypted metadata",
+                    metadataKeyId = UUID.randomUUID(),
+                ),
+            )
+        val validMetadata =
+            listOf(
+                """
+                {
+                    "object_type": "PASSBOLT_RESOURCE_METADATA",
+                    "resource_type_id": "$testedResourceTypeUuid",
+                    "name": "Example",
+                    "username": "ada@example.com",
+                    "uris": ["https://login.example.com", "android://com.example.app"],
+                    "description": "description",
+                    "icon": {"type": "keepass-icon-set", "value": 7, "background_color": "#FF0000"},
+                    "rp_id": "example.com",
+                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                    "user_handle": "dXNlci1oYW5kbGU"
+                }
+                """.trimIndent(),
+                passkeyMetadata(),
+                passkeyMetadata(username = "\"\""),
+                passkeyMetadata(objectType = "\"PASSBOLT_RESOURCE_METADATA\""),
+                passkeyMetadata(rpId = "\"login.example.com\""),
+                passkeyMetadata(uris = null),
+                passkeyMetadata(uris = "null"),
+                passkeyMetadata(uris = "[]"),
+                passkeyMetadata(uris = """["http://example.com", "example.com/login"]"""),
+                passkeyMetadata(uris = """["${"a".repeat(V5_PASSKEY_URI_MAX_LENGTH)}"]"""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH)}\""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH)}\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH)}\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH)}\""),
+            )
+
+        val results =
+            validMetadata.map { metadata ->
+                mockMetadataDecryptor.stub {
+                    on { decryptMetadata(any()) }.doReturn(MetadataDecryptor.Output.Success(metadata))
+                }
+                gson.fromJson<List<ResourceResponseDto>>(
+                    gson.toJson(validResources),
+                    object : TypeToken<List<@JvmSuppressWildcards ResourceResponseDto>>() {}.type,
+                )
+            }
+
+        assertThat(results).hasSize(validMetadata.size)
+        assertThat(results.flatten().map { it.id }).isEqualTo(List(validMetadata.size) { validResources[0].id })
+    }
+
+    private fun passkeyMetadata(
+        name: String? = "\"example.com\"",
+        username: String? = "\"ada@example.com\"",
+        uris: String? = """["https://example.com"]""",
+        rpId: String? = "\"example.com\"",
+        credentialId: String? = "\"Y3JlZGVudGlhbC1pZC0wMQ\"",
+        userHandle: String? = "\"dXNlci1oYW5kbGU\"",
+        objectType: String? = null,
+    ): String =
+        listOfNotNull(
+            objectType?.let { """"object_type": $it""" },
+            name?.let { """"name": $it""" },
+            username?.let { """"username": $it""" },
+            uris?.let { """"uris": $it""" },
+            rpId?.let { """"rp_id": $it""" },
+            credentialId?.let { """"credential_id": $it""" },
+            userHandle?.let { """"user_handle": $it""" },
+        ).joinToString(", ", "{", "}")
+
     private companion object {
         private val testedResourceTypeUuid = UUID.randomUUID()
 
@@ -1097,5 +1261,13 @@ class ResourceListDeserializerTest : KoinTest {
         const val V5_CUSTOM_FIELDS_URI_MAX_LENGTH = 1024
         const val V5_CUSTOM_FIELDS_DESCRIPTION_MIN_LENGTH = 0
         const val V5_CUSTOM_FIELDS_DESCRIPTION_MAX_LENGTH = 10_000
+
+        const val V5_PASSKEY_URI_MAX_LENGTH = 1024
+        const val V5_PASSKEY_URIS_MAX_ITEMS = 32
+        const val V5_PASSKEY_RP_ID_MAX_LENGTH = 253
+        const val V5_PASSKEY_USER_HANDLE_MIN_LENGTH = 2
+        const val V5_PASSKEY_USER_HANDLE_MAX_LENGTH = 86
+        const val V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH = 22
+        const val V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH = 1364
     }
 }

@@ -25,6 +25,11 @@ package com.passbolt.mobile.android.permissions.confirmpermissions
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.google.gson.GsonBuilder
+import com.jayway.jsonpath.Configuration
+import com.jayway.jsonpath.Option
+import com.jayway.jsonpath.spi.json.GsonJsonProvider
+import com.jayway.jsonpath.spi.mapper.GsonMappingProvider
 import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
 import com.passbolt.mobile.android.commontest.session.validSessionTestModule
 import com.passbolt.mobile.android.core.architecture.result.DomainResult
@@ -40,10 +45,14 @@ import com.passbolt.mobile.android.domain.permissionsconfirmation.usecase.GetPer
 import com.passbolt.mobile.android.domain.resources.actions.ResourceShareActionsInteractor
 import com.passbolt.mobile.android.domain.resources.actions.ShareActionResult
 import com.passbolt.mobile.android.domain.resources.usecase.CreatePermissionsSnapshotInteractor
+import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
 import com.passbolt.mobile.android.domain.users.model.GpgKey
 import com.passbolt.mobile.android.domain.users.model.UserProfile
 import com.passbolt.mobile.android.domain.users.usecase.GetLocalCurrentUserUseCase
 import com.passbolt.mobile.android.domain.users.usecase.UsersInteractor
+import com.passbolt.mobile.android.jsonmodel.JSON_MODEL_GSON
+import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathJsonPathOps
+import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathsOps
 import com.passbolt.mobile.android.mappers.UsersModelMapper
 import com.passbolt.mobile.android.permissions.common.PermissionsListMapper
 import com.passbolt.mobile.android.permissions.confirmpermissions.ConfirmPermissionsIntent.Confirm
@@ -65,10 +74,12 @@ import com.passbolt.mobile.android.ui.ConfirmPermissionsMode
 import com.passbolt.mobile.android.ui.GpgKeyUiModel
 import com.passbolt.mobile.android.ui.GroupModel
 import com.passbolt.mobile.android.ui.GroupWithUsersModel
+import com.passbolt.mobile.android.ui.MetadataJsonModel
 import com.passbolt.mobile.android.ui.PermissionModel
 import com.passbolt.mobile.android.ui.PermissionModelUi
 import com.passbolt.mobile.android.ui.PermissionsMode
 import com.passbolt.mobile.android.ui.ResourcePermission
+import com.passbolt.mobile.android.ui.ResourceUiModel
 import com.passbolt.mobile.android.ui.UserProfileUiModel
 import com.passbolt.mobile.android.ui.UserUiModel
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +95,7 @@ import org.junit.Test
 import org.koin.core.logger.Level
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.parameter.parametersOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.test.KoinTest
@@ -96,7 +108,9 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import java.time.ZonedDateTime
+import java.util.EnumSet
 import kotlin.test.assertIs
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -115,16 +129,28 @@ class ConfirmPermissionsViewModelTest : KoinTest {
                     single { mock<UsersInteractor>() }
                     single { mock<GroupsInteractor>() }
                     single { mock<GetLocalCurrentUserUseCase>() }
+                    single { mock<GetLocalResourceUseCase>() }
                     single { UsersModelMapper() }
                     singleOf(::TestCoroutineLaunchContext) bind CoroutineLaunchContext::class
                     singleOf(::SessionRefreshTrackingFlow)
                     factory { PermissionModelUiComparator() }
                     factory { PermissionsListMapper(get()) }
+                    single(named(JSON_MODEL_GSON)) { GsonBuilder().serializeNulls().create() }
+                    single {
+                        Configuration
+                            .builder()
+                            .jsonProvider(GsonJsonProvider())
+                            .mappingProvider(GsonMappingProvider())
+                            .options(EnumSet.noneOf(Option::class.java))
+                            .build()
+                    }
+                    singleOf(::JsonPathJsonPathOps) bind JsonPathsOps::class
                     factory { params ->
                         ConfirmPermissionsViewModel(
                             confirmMode = params.get(),
                             driftedEntityNames = params.getOrNull(),
                             createPermissionsSnapshotInteractor = get(),
+                            getLocalResourceUseCase = get(),
                             resourceShareActionsInteractor = get(),
                             metadataPrivateKeysHelperInteractor = get(),
                             getPermissionsSnapshotUseCase = get(),
@@ -164,6 +190,7 @@ class ConfirmPermissionsViewModelTest : KoinTest {
         get<GetLocalCurrentUserUseCase>().stub {
             on { execute(Unit) } doReturn GetLocalCurrentUserUseCase.Output(CURRENT_USER_UI_MODEL)
         }
+        stubLocalResource(passwordResource())
     }
 
     @After
@@ -666,6 +693,59 @@ class ConfirmPermissionsViewModelTest : KoinTest {
             }
         }
 
+    @Test
+    fun `share mode shows the passkey notice with the relying party id`() =
+        runTest {
+            stubResourceSnapshot(snapshot(operatorPermission = ResourcePermission.OWNER))
+            stubLocalResource(passkeyResource())
+
+            val viewModel = confirmShareViewModel()
+
+            viewModel.viewState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.showPasskeyShareWarning).isTrue()
+                assertThat(state.passkeyRelyingPartyId).isEqualTo(RELYING_PARTY_ID)
+            }
+        }
+
+    @Test
+    fun `edit mode shows the passkey notice with the relying party id`() =
+        runTest {
+            stubResourceSnapshot(snapshot(operatorPermission = ResourcePermission.OWNER))
+            stubLocalResource(passkeyResource())
+
+            val viewModel = confirmEditViewModel()
+
+            viewModel.viewState.test {
+                val state = expectMostRecentItem()
+                assertThat(state.showPasskeyShareWarning).isTrue()
+                assertThat(state.passkeyRelyingPartyId).isEqualTo(RELYING_PARTY_ID)
+            }
+        }
+
+    @Test
+    fun `share mode shows no passkey notice for a password`() =
+        runTest {
+            stubResourceSnapshot(snapshot(operatorPermission = ResourcePermission.OWNER))
+
+            val viewModel = confirmShareViewModel()
+
+            viewModel.viewState.test {
+                assertThat(expectMostRecentItem().showPasskeyShareWarning).isFalse()
+            }
+        }
+
+    @Test
+    fun `create mode does not look up a resource for the passkey notice`() =
+        runTest {
+            val viewModel = confirmCreateViewModel()
+
+            viewModel.viewState.test {
+                assertThat(expectMostRecentItem().showPasskeyShareWarning).isFalse()
+            }
+            verifyNoInteractions(get<GetLocalResourceUseCase>())
+        }
+
     private fun stubResourceSnapshot(snapshot: PermissionsSnapshot) {
         get<CreatePermissionsSnapshotInteractor>().stub {
             on { createForResource(RESOURCE_ID) }
@@ -685,6 +765,12 @@ class ConfirmPermissionsViewModelTest : KoinTest {
     private fun stubStoredSnapshot(snapshot: PermissionsSnapshot) {
         get<GetPermissionsSnapshotUseCase>().stub {
             on { execute(Unit) } doReturn GetPermissionsSnapshotUseCase.Output(snapshot)
+        }
+    }
+
+    private fun stubLocalResource(resource: ResourceUiModel) {
+        get<GetLocalResourceUseCase>().stub {
+            on { execute(GetLocalResourceUseCase.Input(RESOURCE_ID)) } doReturn GetLocalResourceUseCase.Output(resource)
         }
     }
 
@@ -720,6 +806,7 @@ class ConfirmPermissionsViewModelTest : KoinTest {
         private const val OPERATOR_ID = "operator-id"
         private const val ADDED_GROUP_ID = "added-group-id"
         private const val USER_ID = "user-id"
+        private const val RELYING_PARTY_ID = "example.com"
 
         private fun userProfile(userId: String) =
             UserProfile(
@@ -804,5 +891,44 @@ class ConfirmPermissionsViewModelTest : KoinTest {
             )
 
         private val CURRENT_USER_UI_MODEL = userUiModel(OPERATOR_ID)
+
+        private fun passkeyResource() =
+            resource(
+                slug = "v5-passkey",
+                metadataJson =
+                    """
+                    {
+                        "name": "Example",
+                        "username": "ada@example.com",
+                        "uris": ["https://login.$RELYING_PARTY_ID"],
+                        "rp_id": "$RELYING_PARTY_ID",
+                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                        "user_handle": "dXNlci1oYW5kbGU"
+                    }
+                    """.trimIndent(),
+            )
+
+        private fun passwordResource() =
+            resource(
+                slug = "v5-default",
+                metadataJson = """{"name":"Example","username":"user","uris":["https://example.com"]}""",
+            )
+
+        private fun resource(
+            slug: String,
+            metadataJson: String,
+        ) = ResourceUiModel(
+            resourceId = RESOURCE_ID,
+            resourceTypeId = "resource-type-id",
+            slug = slug,
+            folderId = null,
+            permission = ResourcePermission.OWNER,
+            favouriteId = null,
+            modified = ZonedDateTime.now(),
+            expiry = null,
+            metadataKeyId = null,
+            metadataKeyType = null,
+            metadataJsonModel = MetadataJsonModel(metadataJson),
+        )
     }
 }

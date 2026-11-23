@@ -124,6 +124,7 @@ import com.passbolt.mobile.android.ui.ConfirmPermissionsMode
 import com.passbolt.mobile.android.ui.Entropy
 import com.passbolt.mobile.android.ui.LeadingContentType
 import com.passbolt.mobile.android.ui.LeadingContentType.CUSTOM_FIELDS
+import com.passbolt.mobile.android.ui.LeadingContentType.PASSKEY
 import com.passbolt.mobile.android.ui.LeadingContentType.PASSWORD
 import com.passbolt.mobile.android.ui.LeadingContentType.PIN_CODE
 import com.passbolt.mobile.android.ui.LeadingContentType.STANDALONE_NOTE
@@ -393,7 +394,7 @@ class ResourceFormViewModel(
                     )
                 }
             }
-            CUSTOM_FIELDS -> {
+            CUSTOM_FIELDS, PASSKEY -> {
                 // no leading form to setup
             }
             STANDALONE_NOTE -> {
@@ -1082,7 +1083,7 @@ class ResourceFormViewModel(
                     Timber.d("Permissions drifted before saving the edit - reopening the confirmation")
                     emitSideEffect(
                         NavigateToConfirmPermissions(
-                            ConfirmPermissionsMode.Edit((mode as Edit).resourceId),
+                            ConfirmPermissionsMode.Edit(mode.resourceId),
                             driftedEntityNames = drifted.driftedEntityNames,
                         ),
                     )
