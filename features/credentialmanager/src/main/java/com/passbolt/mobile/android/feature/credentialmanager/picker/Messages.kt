@@ -32,7 +32,20 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_VALIDATION_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_DECRYPTION_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_FETCH_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_MISSING
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_SAVE_FAILED
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
+
+internal fun getFailureMessage(
+    context: Context,
+    failure: CredentialManagerFailure,
+): String =
+    when (failure) {
+        is PasskeyFailure -> getPasskeyFailureMessage(context, failure)
+        is PasswordFailure -> getPasswordFailureMessage(context, failure)
+    }
 
 internal fun getPasskeyFailureMessage(
     context: Context,
@@ -48,5 +61,18 @@ internal fun getPasskeyFailureMessage(
             SECRET_FETCH_FAILURE -> LocalizationR.string.common_fetch_failure
             SECRET_DECRYPTION_FAILURE -> LocalizationR.string.common_decryption_failure
             SECRET_VALIDATION_FAILURE -> LocalizationR.string.common_fetch_failure
+        },
+    )
+
+internal fun getPasswordFailureMessage(
+    context: Context,
+    failure: PasswordFailure,
+): String =
+    context.getString(
+        when (failure) {
+            PASSWORD_FETCH_FAILURE -> LocalizationR.string.common_fetch_failure
+            PASSWORD_DECRYPTION_FAILURE -> LocalizationR.string.common_decryption_failure
+            PASSWORD_MISSING -> LocalizationR.string.credential_manager_password_missing
+            PASSWORD_SAVE_FAILED -> LocalizationR.string.credential_manager_password_save_failed
         },
     )

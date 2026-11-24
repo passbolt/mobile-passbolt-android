@@ -23,10 +23,7 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.BiometricPromptData
@@ -34,13 +31,11 @@ import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
-import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity
-import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_REQUEST_KIND_NAME
-import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_RESOURCE_ID
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 internal class PasskeyEntriesBuilder(
     private val context: Context,
+    private val entryPendingIntentFactory: EntryPendingIntentFactory,
 ) {
     fun credentialEntry(
         entry: PasskeyEntry,
@@ -53,7 +48,7 @@ internal class PasskeyEntriesBuilder(
             .Builder(
                 context,
                 candidate.userName.ifBlank { candidate.rpId },
-                pendingIntent(
+                entryPendingIntentFactory.pendingIntent(
                     kind = PASSKEY_ENTRY,
                     resourceId = resourceId,
                     entryPath = resourceId,
@@ -76,7 +71,7 @@ internal class PasskeyEntriesBuilder(
         CreateEntry
             .Builder(
                 accountEmail,
-                pendingIntent(
+                entryPendingIntentFactory.pendingIntent(
                     kind = PASSKEY_CREATION,
                     resourceId = null,
                     entryPath = CREATE_ENTRY_PATH,
@@ -89,41 +84,7 @@ internal class PasskeyEntriesBuilder(
                 }
             }.build()
 
-    private fun pendingIntent(
-        kind: CredentialManagerRequestKind,
-        resourceId: String?,
-        entryPath: String,
-        requestCode: Int,
-    ): PendingIntent =
-        PendingIntent.getActivity(
-            context,
-            requestCode,
-            activityIntent(kind, resourceId, entryPath),
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-    private fun activityIntent(
-        kind: CredentialManagerRequestKind,
-        resourceId: String?,
-        entryPath: String,
-    ): Intent =
-        Intent(context, CredentialManagerActivity::class.java).apply {
-            data = entryUri(entryPath)
-            putExtra(EXTRA_REQUEST_KIND_NAME, kind.name)
-            resourceId?.let { putExtra(EXTRA_RESOURCE_ID, it) }
-        }
-
-    private fun entryUri(entryPath: String): Uri =
-        Uri
-            .Builder()
-            .scheme(ENTRY_URI_SCHEME)
-            .authority(ENTRY_URI_AUTHORITY)
-            .appendPath(entryPath)
-            .build()
-
     private companion object {
-        private const val ENTRY_URI_SCHEME = "passbolt"
-        private const val ENTRY_URI_AUTHORITY = "credential"
         private const val CREATE_ENTRY_PATH = "create"
         private const val CREATE_REQUEST_CODE = 2002
     }

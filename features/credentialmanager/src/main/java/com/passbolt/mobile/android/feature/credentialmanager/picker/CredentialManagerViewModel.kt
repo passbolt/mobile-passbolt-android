@@ -23,7 +23,9 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
+import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.GetPasswordOption
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.provider.ProviderCreateCredentialRequest
 import androidx.lifecycle.viewModelScope
@@ -47,6 +49,11 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.UserAuthenticated
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyCreation
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyEntry
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordCreation
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordEntry
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PasswordResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PasswordSavedResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.Cancel
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.NavigateToAuth
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
@@ -59,6 +66,14 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegis
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_FETCH_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveRefused
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveTypeNoLongerOffered
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.Saved
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.Selected
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.SelectionNoLongerMatching
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.SelectionRefused
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -71,6 +86,8 @@ internal class CredentialManagerViewModel(
     private val callerIdentityResolver: CallerIdentityResolver,
     private val passkeyRegistrationInteractor: PasskeyRegistrationInteractor,
     private val passkeyAssertionSigner: PasskeyAssertionSigner,
+    private val passwordSelectionInteractor: PasswordSelectionInteractor,
+    private val passwordSaveInteractor: PasswordSaveInteractor,
     private val systemBiometricUnlock: SystemBiometricUnlock,
     private val passphraseMemoryCache: PassphraseMemoryCache,
     private val backendSessionResolver: BackendSessionResolver,
@@ -105,7 +122,7 @@ internal class CredentialManagerViewModel(
                     emitSideEffect(Cancel)
                 }
                 !isResolvable(request) -> {
-                    Timber.d("[CredMan] The passkey entry does not resolve to a local passkey, cancelling")
+                    Timber.d("[CredMan] The %s request does not resolve to a local resource, cancelling", request.kind)
                     systemBiometricUnlock.discardUnusedCipher()
                     emitSideEffect(Cancel)
                 }
@@ -134,9 +151,23 @@ internal class CredentialManagerViewModel(
 
     private suspend fun isResolvable(request: CredentialManagerRequest): Boolean =
         when (request) {
-            is PasskeyCreation -> true
+            is PasskeyCreation, is PasswordCreation -> true
             is PasskeyEntry -> passkeyCandidatesProvider.passkeyById(request.resourceId) != null
+            is PasswordEntry -> isSelectable(request)
         }
+
+    private suspend fun isSelectable(entry: PasswordEntry): Boolean {
+        val option = passwordOption(entry)
+        val callerIdentity = callerIdentityResolver.resolve(entry.request.callingAppInfo)
+        return option != null &&
+            callerIdentity != null &&
+            passwordSelectionInteractor.isSelectable(entry.resourceId, option.allowedUserIds, callerIdentity)
+    }
+
+    private fun passwordOption(entry: PasswordEntry): GetPasswordOption? {
+        val credentialOptions = entry.request.credentialOptions
+        return credentialOptions.filterIsInstance<GetPasswordOption>().firstOrNull()
+    }
 
     private suspend fun verificationSideEffect(): CredentialManagerSideEffect =
         if (!passphraseMemoryCache.hasPassphrase()) {
@@ -159,10 +190,12 @@ internal class CredentialManagerViewModel(
             }
         }
 
-    private fun ceremonyFailure(): PasskeyFailure =
+    private fun ceremonyFailure(): CredentialManagerFailure =
         when (request) {
             is PasskeyCreation -> PASSKEY_SAVE_FAILED
             is PasskeyEntry -> SECRET_FETCH_FAILURE
+            is PasswordCreation -> PASSWORD_SAVE_FAILED
+            is PasswordEntry -> PASSWORD_FETCH_FAILURE
         }
 
     private fun userAuthenticated() {
@@ -183,6 +216,8 @@ internal class CredentialManagerViewModel(
                         when (request) {
                             is PasskeyCreation -> registrationOutcome(request.request)
                             is PasskeyEntry -> assertionOutcome(request)
+                            is PasswordCreation -> saveOutcome(request.request)
+                            is PasswordEntry -> selectionOutcome(request)
                         }
                     } finally {
                         updateViewState { copy(showProgress = false) }
@@ -204,7 +239,7 @@ internal class CredentialManagerViewModel(
         }
         val registration = ceremonyOutcome { passkeyRegistrationInteractor.register(callingRequest.requestJson, callerIdentity) }
         return when (registration) {
-            is Registered -> ReturnResponse(registration.responseJson)
+            is Registered -> ReturnResponse(PublicKeyResponse(registration.responseJson))
             is Refused -> ReturnFailure(registration.failure)
             TypeNoLongerOffered, MalformedRequest, null -> Cancel
         }
@@ -232,9 +267,61 @@ internal class CredentialManagerViewModel(
                 )
             }
         return when (assertion) {
-            is Signed -> ReturnResponse(assertion.responseJson)
+            is Signed -> ReturnResponse(PublicKeyResponse(assertion.responseJson))
             is PasskeyAssertion.Refused -> ReturnFailure(assertion.failure)
             NoLongerMatching, PasskeyAssertion.MalformedRequest, null -> Cancel
+        }
+    }
+
+    private suspend fun saveOutcome(providerRequest: ProviderCreateCredentialRequest): CredentialManagerSideEffect {
+        val callingRequest = providerRequest.callingRequest as? CreatePasswordRequest
+        if (callingRequest == null) {
+            Timber.w("[CredMan] The creation request is not a password request, cancelling")
+            return Cancel
+        }
+        val callerIdentity = callerIdentityResolver.resolve(providerRequest.callingAppInfo)
+        if (callerIdentity == null) {
+            Timber.w("[CredMan] The caller of the creation request cannot be identified, cancelling")
+            return Cancel
+        }
+        val save =
+            ceremonyOutcome {
+                passwordSaveInteractor.save(
+                    userName = callingRequest.id,
+                    password = callingRequest.password,
+                    callerIdentity = callerIdentity,
+                )
+            }
+        return when (save) {
+            Saved -> ReturnResponse(PasswordSavedResponse)
+            is SaveRefused -> ReturnFailure(save.failure)
+            SaveTypeNoLongerOffered, null -> Cancel
+        }
+    }
+
+    private suspend fun selectionOutcome(entry: PasswordEntry): CredentialManagerSideEffect {
+        val option = passwordOption(entry)
+        if (option == null) {
+            Timber.w("[CredMan] The get request carries no password option, cancelling")
+            return Cancel
+        }
+        val callerIdentity = callerIdentityResolver.resolve(entry.request.callingAppInfo)
+        if (callerIdentity == null) {
+            Timber.w("[CredMan] The caller of the get request cannot be identified, cancelling")
+            return Cancel
+        }
+        val selection =
+            ceremonyOutcome {
+                passwordSelectionInteractor.select(
+                    resourceId = entry.resourceId,
+                    allowedUserNames = option.allowedUserIds,
+                    callerIdentity = callerIdentity,
+                )
+            }
+        return when (selection) {
+            is Selected -> ReturnResponse(PasswordResponse(selection.userName, selection.password))
+            is SelectionRefused -> ReturnFailure(selection.failure)
+            SelectionNoLongerMatching, null -> Cancel
         }
     }
 

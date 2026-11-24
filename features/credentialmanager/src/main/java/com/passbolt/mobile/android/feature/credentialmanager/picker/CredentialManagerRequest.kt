@@ -29,6 +29,8 @@ import androidx.credentials.provider.ProviderGetCredentialRequest
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 
 internal sealed interface CredentialManagerRequest {
     val kind: CredentialManagerRequestKind
@@ -47,6 +49,23 @@ internal sealed interface CredentialManagerRequest {
         val resourceId: String,
     ) : CredentialManagerRequest {
         override val kind: CredentialManagerRequestKind = PASSKEY_ENTRY
+        override val biometricPromptResult: BiometricPromptResult?
+            get() = request.biometricPromptResult
+    }
+
+    data class PasswordCreation(
+        val request: ProviderCreateCredentialRequest,
+    ) : CredentialManagerRequest {
+        override val kind: CredentialManagerRequestKind = PASSWORD_CREATION
+        override val biometricPromptResult: BiometricPromptResult?
+            get() = request.biometricPromptResult
+    }
+
+    data class PasswordEntry(
+        val request: ProviderGetCredentialRequest,
+        val resourceId: String,
+    ) : CredentialManagerRequest {
+        override val kind: CredentialManagerRequestKind = PASSWORD_ENTRY
         override val biometricPromptResult: BiometricPromptResult?
             get() = request.biometricPromptResult
     }

@@ -46,7 +46,7 @@ import com.passbolt.mobile.android.core.localization.R as LocalizationR
 @RunWith(AndroidJUnit4::class)
 class PasskeyEntriesBuilderTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val builder = PasskeyEntriesBuilder(context)
+    private val builder = PasskeyEntriesBuilder(context, EntryPendingIntentFactory(context))
     private val option = BeginGetPublicKeyCredentialOption(Bundle(), "option-id", REQUEST_JSON)
 
     @Test

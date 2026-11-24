@@ -30,6 +30,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_REQUEST_KIND_NAME
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_RESOURCE_ID
 import org.junit.Test
@@ -85,6 +87,34 @@ class CredentialManagerRequestReaderTest {
         assertThat(reader.read(intent)).isNull()
     }
 
+    @Test
+    fun aPasswordEntryWithoutAResourceIdIsNotARequest() {
+        val intent = credentialManagerIntent(PASSWORD_ENTRY.name, resourceId = null, entryUri = ENTRY_URI)
+
+        assertThat(reader.read(intent)).isNull()
+    }
+
+    @Test
+    fun aPasswordEntryWithABlankResourceIdIsNotARequest() {
+        val intent = credentialManagerIntent(PASSWORD_ENTRY.name, resourceId = " ", entryUri = ENTRY_URI)
+
+        assertThat(reader.read(intent)).isNull()
+    }
+
+    @Test
+    fun aPasswordEntryWithoutTheAndroidRequestIsNotARequest() {
+        val intent = credentialManagerIntent(PASSWORD_ENTRY.name, RESOURCE_ID, ENTRY_URI)
+
+        assertThat(reader.read(intent)).isNull()
+    }
+
+    @Test
+    fun aPasswordCreationWithoutTheAndroidRequestIsNotARequest() {
+        val intent = credentialManagerIntent(PASSWORD_CREATION.name, resourceId = null, entryUri = CREATE_PASSWORD_URI)
+
+        assertThat(reader.read(intent)).isNull()
+    }
+
     private fun credentialManagerIntent(
         requestKindName: String,
         resourceId: String?,
@@ -100,5 +130,6 @@ class CredentialManagerRequestReaderTest {
         private const val RESOURCE_ID = "0f3a5b2c-1d4e-4f60-8a7b-9c0d1e2f3a4b"
         private val ENTRY_URI = Uri.parse("passbolt://credential/$RESOURCE_ID")
         private val CREATE_URI = Uri.parse("passbolt://credential/create")
+        private val CREATE_PASSWORD_URI = Uri.parse("passbolt://credential/create-password")
     }
 }

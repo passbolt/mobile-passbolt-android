@@ -32,18 +32,24 @@ import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
+import androidx.credentials.provider.BeginCreatePasswordCredentialRequest
 import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
+import androidx.credentials.provider.BeginGetPasswordOption
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.CallingAppInfo
+import androidx.credentials.provider.CreateEntry
+import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
-import androidx.credentials.provider.PublicKeyCredentialEntry
 import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
+import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
@@ -56,7 +62,9 @@ class PassboltCredentialProviderService :
     KoinComponent {
     private val callerIdentityResolver: CallerIdentityResolver by inject()
     private val passkeyBeginPhaseResolver: PasskeyBeginPhaseResolver by inject()
+    private val passwordBeginPhaseResolver: PasswordBeginPhaseResolver by inject()
     private val passkeyEntriesBuilder: PasskeyEntriesBuilder by inject()
+    private val passwordEntriesBuilder: PasswordEntriesBuilder by inject()
     private val systemBiometricPromptDataProvider: SystemBiometricPromptDataProvider by inject()
     private val coroutineLaunchContext: CoroutineLaunchContext by inject()
 
@@ -69,24 +77,32 @@ class PassboltCredentialProviderService :
         callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>,
     ) {
         val passkeyOptions = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
+        val passwordOptions = request.beginGetCredentialOptions.filterIsInstance<BeginGetPasswordOption>()
         val callingAppInfo = request.callingAppInfo
-        if (passkeyOptions.isEmpty() || callingAppInfo == null) {
+        val hasSupportedOption = passkeyOptions.isNotEmpty() || passwordOptions.isNotEmpty()
+        if (!hasSupportedOption || callingAppInfo == null) {
             Timber.d(
-                "[CredMan] Begin get request answered empty, passkey option present: %b, caller known: %b",
+                "[CredMan] Begin get request answered empty, passkey option present: %b, password option present: %b, caller known: %b",
                 passkeyOptions.isNotEmpty(),
+                passwordOptions.isNotEmpty(),
                 callingAppInfo != null,
             )
             callback.onResult(BeginGetCredentialResponse())
             return
         }
-        Timber.d("[CredMan] Begin get request for passkeys from a known caller")
-        answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginGetCredentialResponse()) {
-            passkeyEntriesResponse(passkeyOptions, callingAppInfo)
+        Timber.d(
+            "[CredMan] Begin get request from a known caller, passkey option present: %b, password option present: %b",
+            passkeyOptions.isNotEmpty(),
+            passwordOptions.isNotEmpty(),
+        )
+        answer(cancellationSignal, callback, emptyResponse = BeginGetCredentialResponse()) {
+            credentialEntriesResponse(passkeyOptions, passwordOptions, callingAppInfo)
         }
     }
 
-    private suspend fun passkeyEntriesResponse(
+    private suspend fun credentialEntriesResponse(
         passkeyOptions: List<BeginGetPublicKeyCredentialOption>,
+        passwordOptions: List<BeginGetPasswordOption>,
         callingAppInfo: CallingAppInfo,
     ): BeginGetCredentialResponse {
         val caller = callerIdentityResolver.resolve(callingAppInfo)?.caller
@@ -94,27 +110,82 @@ class PassboltCredentialProviderService :
             Timber.d("[CredMan] Begin get request answered empty, the caller cannot be identified")
             return BeginGetCredentialResponse()
         }
-        val entries =
-            passkeyBeginPhaseResolver.passkeyEntries(
-                options = passkeyOptions.map { PasskeyGetOption(it.id, it.requestJson) },
-                caller = caller,
+        return coroutineScope {
+            val passkeyLookup = async { passkeyEntries(passkeyOptions, caller) }
+            val passwordLookup = async { passwordEntries(passwordOptions, caller) }
+            buildCredentialEntriesResponse(
+                passkeyEntries = passkeyLookup.await(),
+                passkeyOptionsById = passkeyOptions.associateBy { it.id },
+                passwordEntries = passwordLookup.await(),
+                passwordOptionsById = passwordOptions.associateBy { it.id },
             )
-        val credentialEntries = buildCredentialEntries(entries, optionsById = passkeyOptions.associateBy { it.id })
-        Timber.d("[CredMan] Begin get request answered, passkey entries offered: %b", credentialEntries.isNotEmpty())
+        }
+    }
+
+    private suspend fun passkeyEntries(
+        passkeyOptions: List<BeginGetPublicKeyCredentialOption>,
+        caller: WebAuthnCaller,
+    ): List<PasskeyEntry> =
+        if (passkeyOptions.isEmpty()) {
+            emptyList()
+        } else {
+            withinBudget(PASSKEY_ENTRY_TYPE) {
+                passkeyBeginPhaseResolver.passkeyEntries(
+                    options = passkeyOptions.map { PasskeyGetOption(it.id, it.requestJson) },
+                    caller = caller,
+                )
+            }
+        }
+
+    private suspend fun passwordEntries(
+        passwordOptions: List<BeginGetPasswordOption>,
+        caller: WebAuthnCaller,
+    ): List<PasswordEntry> =
+        if (passwordOptions.isEmpty()) {
+            emptyList()
+        } else {
+            withinBudget(PASSWORD_ENTRY_TYPE) {
+                passwordBeginPhaseResolver.passwordEntries(
+                    options = passwordOptions.map { PasswordGetOption(it.id, it.allowedUserIds) },
+                    caller = caller,
+                )
+            }
+        }
+
+    private fun buildCredentialEntriesResponse(
+        passkeyEntries: List<PasskeyEntry>,
+        passkeyOptionsById: Map<String, BeginGetPublicKeyCredentialOption>,
+        passwordEntries: List<PasswordEntry>,
+        passwordOptionsById: Map<String, BeginGetPasswordOption>,
+    ): BeginGetCredentialResponse {
+        val credentialEntries = buildCredentialEntries(passkeyEntries, passkeyOptionsById, passwordEntries, passwordOptionsById)
+        Timber.d(
+            "[CredMan] Begin get request answered, passkey entries offered: %b, password entries offered: %b",
+            passkeyEntries.isNotEmpty(),
+            passwordEntries.isNotEmpty(),
+        )
         return BeginGetCredentialResponse(credentialEntries = credentialEntries)
     }
 
     private fun buildCredentialEntries(
-        entries: List<PasskeyEntry>,
-        optionsById: Map<String, BeginGetPublicKeyCredentialOption>,
-    ): List<PublicKeyCredentialEntry> {
-        if (entries.isEmpty()) {
+        passkeyEntries: List<PasskeyEntry>,
+        passkeyOptionsById: Map<String, BeginGetPublicKeyCredentialOption>,
+        passwordEntries: List<PasswordEntry>,
+        passwordOptionsById: Map<String, BeginGetPasswordOption>,
+    ): List<CredentialEntry> {
+        if (passkeyEntries.isEmpty() && passwordEntries.isEmpty()) {
             return emptyList()
         }
         val biometricPromptData = systemBiometricPromptDataProvider.provide()
-        return entries.map { entry ->
-            passkeyEntriesBuilder.credentialEntry(entry, optionsById.getValue(entry.optionId), biometricPromptData)
-        }
+        val passkeyCredentialEntries: List<CredentialEntry> =
+            passkeyEntries.map { entry ->
+                passkeyEntriesBuilder.credentialEntry(entry, passkeyOptionsById.getValue(entry.optionId), biometricPromptData)
+            }
+        val passwordCredentialEntries: List<CredentialEntry> =
+            passwordEntries.map { entry ->
+                passwordEntriesBuilder.credentialEntry(entry, passwordOptionsById.getValue(entry.optionId), biometricPromptData)
+            }
+        return passkeyCredentialEntries + passwordCredentialEntries
     }
 
     override fun onBeginCreateCredentialRequest(
@@ -122,20 +193,39 @@ class PassboltCredentialProviderService :
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>,
     ) {
-        if (request !is BeginCreatePublicKeyCredentialRequest) {
-            Timber.d("[CredMan] Begin create request answered empty, not a passkey request")
-            callback.onResult(BeginCreateCredentialResponse())
-            return
-        }
-        Timber.d("[CredMan] Begin create passkey request")
-        answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginCreateCredentialResponse()) {
-            val createEntry =
-                passkeyBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->
-                    passkeyEntriesBuilder.createEntry(accountEmail, systemBiometricPromptDataProvider.provide())
+        when (request) {
+            is BeginCreatePublicKeyCredentialRequest -> {
+                Timber.d("[CredMan] Begin create passkey request")
+                answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginCreateCredentialResponse()) {
+                    createEntryResponse(passkeyCreateEntry())
                 }
-            Timber.d("[CredMan] Begin create request answered, create entry offered: %b", createEntry != null)
-            BeginCreateCredentialResponse(createEntries = listOfNotNull(createEntry))
+            }
+            is BeginCreatePasswordCredentialRequest -> {
+                Timber.d("[CredMan] Begin create password request")
+                answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginCreateCredentialResponse()) {
+                    createEntryResponse(passwordCreateEntry())
+                }
+            }
+            else -> {
+                Timber.d("[CredMan] Begin create request answered empty, neither a passkey nor a password request")
+                callback.onResult(BeginCreateCredentialResponse())
+            }
         }
+    }
+
+    private suspend fun passkeyCreateEntry(): CreateEntry? =
+        passkeyBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->
+            passkeyEntriesBuilder.createEntry(accountEmail, systemBiometricPromptDataProvider.provide())
+        }
+
+    private suspend fun passwordCreateEntry(): CreateEntry? =
+        passwordBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->
+            passwordEntriesBuilder.createEntry(accountEmail, systemBiometricPromptDataProvider.provide())
+        }
+
+    private fun createEntryResponse(createEntry: CreateEntry?): BeginCreateCredentialResponse {
+        Timber.d("[CredMan] Begin create request answered, create entry offered: %b", createEntry != null)
+        return BeginCreateCredentialResponse(createEntries = listOfNotNull(createEntry))
     }
 
     override fun onClearCredentialStateRequest(
@@ -155,14 +245,25 @@ class PassboltCredentialProviderService :
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<RESPONSE, ERROR>,
         emptyResponse: RESPONSE,
-        answer: suspend () -> RESPONSE,
+        respond: suspend () -> RESPONSE,
+    ) {
+        answer(cancellationSignal, callback, emptyResponse) {
+            withTimeoutOrNull(BEGIN_PHASE_BUDGET_MILLIS) { respond() }
+                ?: emptyResponse.also { Timber.w("[CredMan] Begin phase exceeded its budget, answering empty") }
+        }
+    }
+
+    private fun <RESPONSE : Any, ERROR : Exception> answer(
+        cancellationSignal: CancellationSignal,
+        callback: OutcomeReceiver<RESPONSE, ERROR>,
+        emptyResponse: RESPONSE,
+        respond: suspend () -> RESPONSE,
     ) {
         val job =
             serviceScope.launch {
                 val response =
                     try {
-                        withTimeoutOrNull(BEGIN_PHASE_BUDGET_MILLIS) { answer() }
-                            ?: emptyResponse.also { Timber.w("[CredMan] Begin phase exceeded its budget, answering empty") }
+                        respond()
                     } catch (exception: CancellationException) {
                         throw exception
                     } catch (exception: Exception) {
@@ -174,7 +275,25 @@ class PassboltCredentialProviderService :
         cancellationSignal.setOnCancelListener { job.cancel() }
     }
 
+    private suspend fun <ENTRY> withinBudget(
+        entryType: String,
+        lookUp: suspend () -> List<ENTRY>,
+    ): List<ENTRY> =
+        try {
+            withTimeoutOrNull(BEGIN_PHASE_BUDGET_MILLIS) { lookUp() }
+                ?: emptyList<ENTRY>().also {
+                    Timber.w("[CredMan] The %s lookup exceeded its budget, its entries are left out", entryType)
+                }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Timber.e(exception, "[CredMan] The %s lookup failed, its entries are left out", entryType)
+            emptyList()
+        }
+
     private companion object {
         private const val BEGIN_PHASE_BUDGET_MILLIS = 2_000L
+        private const val PASSKEY_ENTRY_TYPE = "passkey"
+        private const val PASSWORD_ENTRY_TYPE = "password"
     }
 }

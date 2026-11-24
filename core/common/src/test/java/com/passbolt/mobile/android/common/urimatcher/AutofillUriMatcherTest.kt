@@ -24,11 +24,12 @@
 package com.passbolt.mobile.android.common.urimatcher
 
 import com.google.common.truth.Truth.assertWithMessage
+import com.passbolt.mobile.android.commontest.urimatcher.TestPublicSuffixChecker
 import org.junit.Test
 
 // Supported protocols: http, https, ftp
 class AutofillUriMatcherTest {
-    private val autofillUriMatcher = AutofillUriMatcher()
+    private val autofillUriMatcher = AutofillUriMatcher(TestPublicSuffixChecker())
 
     @Test
     fun `should suggest matching domain urls`() {
@@ -284,6 +285,54 @@ class AutofillUriMatcherTest {
              */
             "http://127.0.0.1" to "127.0.0.1:80",
             "https://www.passbolt.com" to "www.passbolt.com:443",
+        ).map { (autofillUrl, resourceUrl) ->
+            autofillUriMatcher.isMatching(autofillUrl, resourceUrl) to listOf(autofillUrl, resourceUrl)
+        }.forEach { (result, uris) ->
+            assertWithMessage("${uris[0]} should NOT match ${uris[1]}")
+                .that(result)
+                .isFalse()
+        }
+    }
+
+    @Test
+    fun `should suggest url with a parent domain registered under a multi label public suffix`() {
+        listOf(
+            "https://www.passbolt.co.uk" to "passbolt.co.uk",
+            "https://www.passbolt.com.pl" to "https://passbolt.com.pl",
+            "https://docs.passbolt.github.io" to "passbolt.github.io",
+        ).map { (autofillUrl, resourceUrl) ->
+            autofillUriMatcher.isMatching(autofillUrl, resourceUrl) to listOf(autofillUrl, resourceUrl)
+        }.forEach { (result, uris) ->
+            assertWithMessage("${uris[0]} should match ${uris[1]}")
+                .that(result)
+                .isTrue()
+        }
+    }
+
+    @Test
+    fun `should suggest public suffix urls only to the exact host`() {
+        listOf(
+            "https://github.io" to "github.io",
+            "https://co.uk" to "https://co.uk",
+        ).map { (autofillUrl, resourceUrl) ->
+            autofillUriMatcher.isMatching(autofillUrl, resourceUrl) to listOf(autofillUrl, resourceUrl)
+        }.forEach { (result, uris) ->
+            assertWithMessage("${uris[0]} should match ${uris[1]}")
+                .that(result)
+                .isTrue()
+        }
+    }
+
+    @Test
+    fun `should NOT suggest public suffix urls to domains registered under the suffix`() {
+        listOf(
+            "https://www.passbolt.com" to "com",
+            "https://www.passbolt.com.pl" to "com.pl",
+            "https://www.passbolt.co.uk" to "https://co.uk",
+            "https://attacker.github.io" to "github.io",
+            "https://attacker.s3.amazonaws.com" to "s3.amazonaws.com",
+            "https://www.àáâãäåçèéêëìíîï.co.uk" to "co.uk",
+            "https://app.intranet" to "intranet",
         ).map { (autofillUrl, resourceUrl) ->
             autofillUriMatcher.isMatching(autofillUrl, resourceUrl) to listOf(autofillUrl, resourceUrl)
         }.forEach { (result, uris) ->

@@ -26,4 +26,6 @@ package com.passbolt.mobile.android.feature.credentialmanager
 enum class CredentialManagerRequestKind {
     PASSKEY_CREATION,
     PASSKEY_ENTRY,
+    PASSWORD_CREATION,
+    PASSWORD_ENTRY,
 }

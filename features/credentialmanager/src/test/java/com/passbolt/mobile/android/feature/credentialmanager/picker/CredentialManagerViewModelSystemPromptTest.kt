@@ -36,6 +36,7 @@ import com.passbolt.mobile.android.feature.authentication.session.BackendSession
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.Initialize
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.UserAuthenticated
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.Cancel
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.NavigateToAuth
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
@@ -120,7 +121,7 @@ class CredentialManagerViewModelSystemPromptTest : KoinTest {
 
             viewModel.sideEffect.test {
                 viewModel.onIntent(Initialize)
-                assertThat(awaitItem()).isEqualTo(ReturnResponse(RESPONSE_JSON))
+                assertThat(awaitItem()).isEqualTo(ReturnResponse(PublicKeyResponse(RESPONSE_JSON)))
             }
             verify(get<PassphraseMemoryCache>(), never()).hasPassphrase()
         }
@@ -138,7 +139,7 @@ class CredentialManagerViewModelSystemPromptTest : KoinTest {
 
             viewModel.sideEffect.test {
                 viewModel.onIntent(Initialize)
-                assertThat(awaitItem()).isEqualTo(ReturnResponse(RESPONSE_JSON))
+                assertThat(awaitItem()).isEqualTo(ReturnResponse(PublicKeyResponse(RESPONSE_JSON)))
             }
             verify(get<PassphraseMemoryCache>(), never()).hasPassphrase()
         }
@@ -232,7 +233,7 @@ class CredentialManagerViewModelSystemPromptTest : KoinTest {
                 viewModel.onIntent(UserAuthenticated)
                 expectNoEvents()
                 signerWorking.complete(Unit)
-                assertThat(awaitItem()).isEqualTo(ReturnResponse(RESPONSE_JSON))
+                assertThat(awaitItem()).isEqualTo(ReturnResponse(PublicKeyResponse(RESPONSE_JSON)))
             }
             verify(get<PasskeyAssertionSigner>()).sign(RESOURCE_ID, GET_REQUEST_JSON, CLIENT_DATA_HASH, DEFAULT_CALLER_IDENTITY)
         }

@@ -28,7 +28,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.CredentialManagerCallback
-import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasskeyResponseStrategy
+import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnCredentialResponseStrategy
 import org.koin.android.ext.android.inject
 import org.koin.android.scope.AndroidScopeComponent
 import org.koin.androidx.scope.activityScope
@@ -56,13 +56,13 @@ class CredentialManagerActivity :
             cancel()
             return
         }
-        val returnPasskeyResponseStrategy: ReturnPasskeyResponseStrategy =
+        val returnCredentialResponseStrategy: ReturnCredentialResponseStrategy =
             scope.get(named(request.kind)) { parametersOf(this as CredentialManagerCallback) }
 
         setContent {
             CredentialManagerScreen(
                 request = request,
-                returnPasskeyResponseStrategy = returnPasskeyResponseStrategy,
+                returnCredentialResponseStrategy = returnCredentialResponseStrategy,
                 onCancel = ::cancel,
             )
         }

@@ -24,8 +24,10 @@
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 import androidx.credentials.CreateCredentialRequest
+import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CredentialOption
+import androidx.credentials.GetPasswordOption
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.provider.BiometricPromptResult
 import androidx.credentials.provider.ProviderCreateCredentialRequest
@@ -44,6 +46,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidate
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyCreation
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyEntry
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordCreation
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordEntry
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
 import com.passbolt.mobile.android.ui.ResourcePermission
@@ -64,8 +68,11 @@ internal const val RESOURCE_ID = "0f3a5b2c-1d4e-4f60-8a7b-9c0d1e2f3a4b"
 internal const val REQUEST_JSON = """{"rp":{"id":"example.com","name":"Example"},"user":{"id":"dXNlci0x"},"challenge":"AAECAw"}"""
 internal const val GET_REQUEST_JSON = """{"rpId":"example.com","challenge":"AAECAw"}"""
 internal const val RESPONSE_JSON = """{"id":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","type":"public-key"}"""
+internal const val PASSWORD_USER_NAME = "ada@passbolt.com"
+internal const val USER_PASSWORD = "correct horse battery staple"
 
 internal val CLIENT_DATA_HASH = ByteArray(32) { 7 }
+internal val ALLOWED_USER_NAMES = setOf(PASSWORD_USER_NAME)
 
 internal val DEFAULT_CALLER_IDENTITY =
     CallerIdentity(
@@ -103,6 +110,8 @@ internal val testModule =
         single { mock<CallerIdentityResolver>() }
         single { mock<PasskeyRegistrationInteractor>() }
         single { mock<PasskeyAssertionSigner>() }
+        single { mock<PasswordSelectionInteractor>() }
+        single { mock<PasswordSaveInteractor>() }
         single { mock<SystemBiometricUnlock>() }
         single { mock<PassphraseMemoryCache>() }
         single { mock<BackendSessionResolver>() }
@@ -116,6 +125,8 @@ internal val testModule =
                 callerIdentityResolver = get(),
                 passkeyRegistrationInteractor = get(),
                 passkeyAssertionSigner = get(),
+                passwordSelectionInteractor = get(),
+                passwordSaveInteractor = get(),
                 systemBiometricUnlock = get(),
                 passphraseMemoryCache = get(),
                 backendSessionResolver = get(),
@@ -134,6 +145,9 @@ internal fun Koin.setupDefaultMocks() {
     }
     get<CallerIdentityResolver>().stub {
         on { resolve(any()) } doReturn DEFAULT_CALLER_IDENTITY
+    }
+    get<PasswordSelectionInteractor>().stub {
+        onBlocking { isSelectable(RESOURCE_ID, ALLOWED_USER_NAMES, DEFAULT_CALLER_IDENTITY) } doReturn true
     }
     get<SystemBiometricUnlock>().stub {
         on { unlock(any(), anyOrNull()) } doReturn false
@@ -180,4 +194,40 @@ internal fun passkeyCreation(
 private fun publicKeyCreationRequest() =
     mock<CreatePublicKeyCredentialRequest> {
         on { requestJson } doReturn REQUEST_JSON
+    }
+
+internal fun passwordEntry(
+    options: List<CredentialOption> = listOf(passwordGetOption()),
+    promptResult: BiometricPromptResult? = null,
+) = PasswordEntry(
+    request =
+        mock<ProviderGetCredentialRequest> {
+            on { credentialOptions } doReturn options
+            on { callingAppInfo } doReturn mock()
+            on { biometricPromptResult } doReturn promptResult
+        },
+    resourceId = RESOURCE_ID,
+)
+
+private fun passwordGetOption() =
+    mock<GetPasswordOption> {
+        on { allowedUserIds } doReturn ALLOWED_USER_NAMES
+    }
+
+internal fun passwordCreation(
+    callingCredentialRequest: CreateCredentialRequest = passwordCreationRequest(),
+    promptResult: BiometricPromptResult? = null,
+) = PasswordCreation(
+    request =
+        mock<ProviderCreateCredentialRequest> {
+            on { callingRequest } doReturn callingCredentialRequest
+            on { callingAppInfo } doReturn mock()
+            on { biometricPromptResult } doReturn promptResult
+        },
+)
+
+private fun passwordCreationRequest() =
+    mock<CreatePasswordRequest> {
+        on { id } doReturn PASSWORD_USER_NAME
+        on { password } doReturn USER_PASSWORD
     }

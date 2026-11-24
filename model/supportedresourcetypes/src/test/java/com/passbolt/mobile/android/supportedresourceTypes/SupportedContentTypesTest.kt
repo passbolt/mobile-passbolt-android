@@ -48,6 +48,19 @@ class SupportedContentTypesTest {
     }
 
     @Test
+    fun `password slugs are exactly the content types that hold a password`() {
+        assertThat(SupportedContentTypes.passwordSlugs)
+            .containsExactly(
+                "password-string",
+                "password-and-description",
+                "password-description-totp",
+                "v5-default",
+                "v5-default-with-totp",
+                "v5-password-string",
+            )
+    }
+
+    @Test
     fun `passkey is excluded from totp slugs`() {
         assertThat(SupportedContentTypes.totpSlugs).doesNotContain(V5Passkey.slug)
     }
