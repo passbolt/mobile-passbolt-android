@@ -34,6 +34,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +62,28 @@ class CredentialManagerScreenTest {
 
         composeTestRule.apply {
             onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            onNodeWithText(getString(LocalizationR.string.credential_manager_saving_passkey)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun savingAPasswordShowsTheProgressDialogWithItsMessage() {
+        showScreen(showProgress = true, requestKind = PASSWORD_CREATION)
+
+        composeTestRule.apply {
+            onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            onNodeWithText(getString(LocalizationR.string.credential_manager_saving_password)).assertIsDisplayed()
+            onNodeWithText(getString(LocalizationR.string.credential_manager_saving_passkey)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun signingInWithAPasswordShowsTheProgressDialogWithoutAMessage() {
+        showScreen(showProgress = true, requestKind = PASSWORD_ENTRY)
+
+        composeTestRule.apply {
+            onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            onNodeWithText(getString(LocalizationR.string.credential_manager_saving_password)).assertDoesNotExist()
             onNodeWithText(getString(LocalizationR.string.credential_manager_saving_passkey)).assertDoesNotExist()
         }
     }

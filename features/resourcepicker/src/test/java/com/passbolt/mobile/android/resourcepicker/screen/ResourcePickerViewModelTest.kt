@@ -36,7 +36,9 @@ import com.passbolt.mobile.android.common.datarefresh.DataRefreshStatus.Idle.Fin
 import com.passbolt.mobile.android.common.datarefresh.DataRefreshStatus.InProgress
 import com.passbolt.mobile.android.common.datarefresh.DataRefreshTrackingFlow
 import com.passbolt.mobile.android.common.urimatcher.AutofillUriMatcher
+import com.passbolt.mobile.android.common.urimatcher.PublicSuffixChecker
 import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
+import com.passbolt.mobile.android.commontest.urimatcher.TestPublicSuffixChecker
 import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
 import com.passbolt.mobile.android.core.ui.search.SearchInputEndIconMode.CLEAR
 import com.passbolt.mobile.android.core.ui.search.SearchInputEndIconMode.NONE
@@ -126,6 +128,7 @@ class ResourcePickerViewModelTest : KoinTest {
                             .build()
                     }
                     singleOf(::JsonPathJsonPathOps) bind JsonPathsOps::class
+                    single<PublicSuffixChecker> { TestPublicSuffixChecker() }
                     factoryOf(::AutofillUriMatcher)
                     factory { params ->
                         ResourcePickerViewModel(

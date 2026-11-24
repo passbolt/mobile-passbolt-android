@@ -28,10 +28,14 @@ import androidx.credentials.provider.PendingIntentHandler
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_REQUEST_KIND_NAME
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerActivity.Companion.EXTRA_RESOURCE_ID
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyCreation
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyEntry
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordCreation
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordEntry
 import timber.log.Timber
 
 internal class CredentialManagerRequestReader {
@@ -45,6 +49,8 @@ internal class CredentialManagerRequestReader {
             when (kind) {
                 PASSKEY_CREATION -> passkeyCreation(intent)
                 PASSKEY_ENTRY -> passkeyEntry(intent)
+                PASSWORD_CREATION -> passwordCreation(intent)
+                PASSWORD_ENTRY -> passwordEntry(intent)
             }
         Timber.d("[CredMan] Request of kind %s read from the intent: %b", kind, request != null)
         return request
@@ -69,5 +75,17 @@ internal class CredentialManagerRequestReader {
             return null
         }
         return PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)?.let { PasskeyEntry(it, resourceId) }
+    }
+
+    private fun passwordCreation(intent: Intent): PasswordCreation? =
+        PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)?.let(::PasswordCreation)
+
+    private fun passwordEntry(intent: Intent): PasswordEntry? {
+        val resourceId = intent.getStringExtra(EXTRA_RESOURCE_ID)
+        if (resourceId.isNullOrBlank()) {
+            Timber.w("[CredMan] The password entry intent carries no resource id")
+            return null
+        }
+        return PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)?.let { PasswordEntry(it, resourceId) }
     }
 }

@@ -37,7 +37,13 @@ val credentialManagerModule =
         singleOf(::IsPasskeyTypeOfferedUseCase)
         factoryOf(::PasskeyCandidatesProvider)
         factoryOf(::PasskeyBeginPhaseResolver)
-        factory { PasskeyEntriesBuilder(context = androidContext()) }
+        factory { EntryPendingIntentFactory(context = androidContext()) }
+        factory { PasskeyEntriesBuilder(context = androidContext(), entryPendingIntentFactory = get()) }
+        singleOf(::PasswordMatcher)
+        singleOf(::PasswordSearchTextProvider)
+        factoryOf(::PasswordCandidatesProvider)
+        factoryOf(::PasswordBeginPhaseResolver)
+        factory { PasswordEntriesBuilder(context = androidContext(), entryPendingIntentFactory = get()) }
         factoryOf(::SystemBiometricPromptDataProvider)
         single { PrivilegedBrowsersAllowlist.bundled(context = androidContext()) }
         singleOf(::CallerIdentityResolver)

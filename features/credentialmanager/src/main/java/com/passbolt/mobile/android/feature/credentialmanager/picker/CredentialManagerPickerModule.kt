@@ -25,10 +25,14 @@ package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.CredentialManagerCallback
+import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnCredentialResponseStrategy
 import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasskeyAssertion
 import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasskeyRegistration
-import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasskeyResponseStrategy
+import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasswordCreation
+import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasswordCredential
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
@@ -38,6 +42,8 @@ internal fun Module.credentialManagerPickerModule() {
     factoryOf(::CredentialManagerRequestReader)
     factoryOf(::PasskeyRegistrationInteractor)
     factoryOf(::PasskeyAssertionSigner)
+    factoryOf(::PasswordSelectionInteractor)
+    factoryOf(::PasswordSaveInteractor)
     factoryOf(::SystemBiometricUnlock)
 
     viewModel { (request: CredentialManagerRequest) ->
@@ -48,6 +54,8 @@ internal fun Module.credentialManagerPickerModule() {
             callerIdentityResolver = get(),
             passkeyRegistrationInteractor = get(),
             passkeyAssertionSigner = get(),
+            passwordSelectionInteractor = get(),
+            passwordSaveInteractor = get(),
             systemBiometricUnlock = get(),
             passphraseMemoryCache = get(),
             backendSessionResolver = get(),
@@ -57,15 +65,25 @@ internal fun Module.credentialManagerPickerModule() {
     }
 
     scope<CredentialManagerActivity> {
-        scoped<ReturnPasskeyResponseStrategy>(
+        scoped<ReturnCredentialResponseStrategy>(
             named(PASSKEY_CREATION),
         ) { (callback: CredentialManagerCallback) ->
             ReturnPasskeyRegistration(credentialManagerCallback = callback)
         }
-        scoped<ReturnPasskeyResponseStrategy>(
+        scoped<ReturnCredentialResponseStrategy>(
             named(PASSKEY_ENTRY),
         ) { (callback: CredentialManagerCallback) ->
             ReturnPasskeyAssertion(credentialManagerCallback = callback)
+        }
+        scoped<ReturnCredentialResponseStrategy>(
+            named(PASSWORD_CREATION),
+        ) { (callback: CredentialManagerCallback) ->
+            ReturnPasswordCreation(credentialManagerCallback = callback)
+        }
+        scoped<ReturnCredentialResponseStrategy>(
+            named(PASSWORD_ENTRY),
+        ) { (callback: CredentialManagerCallback) ->
+            ReturnPasswordCredential(credentialManagerCallback = callback)
         }
     }
 }

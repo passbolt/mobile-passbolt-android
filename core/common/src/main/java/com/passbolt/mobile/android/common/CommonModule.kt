@@ -13,6 +13,8 @@ import com.passbolt.mobile.android.common.localnetwork.LocalNetworkPermissionPro
 import com.passbolt.mobile.android.common.time.AndroidTimeProvider
 import com.passbolt.mobile.android.common.time.TimeProvider
 import com.passbolt.mobile.android.common.urimatcher.AutofillUriMatcher
+import com.passbolt.mobile.android.common.urimatcher.OkHttpPublicSuffixChecker
+import com.passbolt.mobile.android.common.urimatcher.PublicSuffixChecker
 import com.passbolt.mobile.android.common.usecase.FetchFileAsStringUseCase
 import org.koin.android.ext.koin.androidApplication
 import org.koin.android.ext.koin.androidContext
@@ -56,6 +58,7 @@ val commonModule =
         singleOf(::MessageDigestHash)
         singleOf(::CoroutineTimerFactory) bind TimerFactory::class
         singleOf(::DataRefreshTrackingFlow)
+        singleOf(::OkHttpPublicSuffixChecker) bind PublicSuffixChecker::class
         singleOf(::AutofillUriMatcher)
         single<LocalNetworkClassifier> { InetAddressLocalNetworkClassifier(coroutineLaunchContext = get()) }
         single<LocalNetworkPermissionProvider> {

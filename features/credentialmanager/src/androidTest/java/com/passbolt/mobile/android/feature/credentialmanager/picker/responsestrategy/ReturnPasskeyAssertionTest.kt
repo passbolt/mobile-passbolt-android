@@ -32,6 +32,7 @@ import androidx.credentials.PublicKeyCredential
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
@@ -52,7 +53,7 @@ class ReturnPasskeyAssertionTest {
 
     @Test
     fun anAssertionIsReturnedAsAPublicKeyCredentialWithResultOk() {
-        strategy.returnResponse(ASSERTION_JSON)
+        strategy.returnResponse(PublicKeyResponse(ASSERTION_JSON))
 
         assertThat(callback.result).isEqualTo(Activity.RESULT_OK)
         assertThat(callback.answers).isEqualTo(1)

@@ -13,6 +13,8 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin)
     implementation(libs.commons.validator)
+
+    testImplementation(project(":commontest"))
 }
 
 android {

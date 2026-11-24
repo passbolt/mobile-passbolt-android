@@ -33,10 +33,10 @@ internal sealed interface CredentialManagerSideEffect {
     data object Cancel : CredentialManagerSideEffect
 
     data class ReturnResponse(
-        val responseJson: String,
+        val response: CredentialManagerResponse,
     ) : CredentialManagerSideEffect
 
     data class ReturnFailure(
-        val failure: PasskeyFailure,
+        val failure: CredentialManagerFailure,
     ) : CredentialManagerSideEffect
 }

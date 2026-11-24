@@ -193,6 +193,16 @@ object SupportedContentTypes {
     val autofillSlugs =
         homeSlugs - setOf(V5PinCodeStandalone.slug, V5CustomFields.slug, V5Note.slug, V5Passkey.slug)
 
+    val passwordSlugs =
+        setOf(
+            PasswordString,
+            PasswordAndDescription,
+            PasswordDescriptionTotp,
+            V5Default,
+            V5DefaultWithTotp,
+            V5PasswordString,
+        ).map { it.slug }.toSet()
+
     val totpSlugs =
         setOf(
             Totp,

@@ -31,6 +31,7 @@ import android.service.credentials.CredentialProviderService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
@@ -51,7 +52,7 @@ class ReturnPasskeyRegistrationTest {
 
     @Test
     fun aRegistrationResponseIsReturnedWithResultOk() {
-        strategy.returnResponse(REGISTRATION_JSON)
+        strategy.returnResponse(PublicKeyResponse(REGISTRATION_JSON))
 
         assertThat(callback.result).isEqualTo(Activity.RESULT_OK)
         assertThat(callback.answers).isEqualTo(1)

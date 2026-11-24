@@ -33,6 +33,11 @@ import androidx.credentials.exceptions.domerrors.NotAllowedError
 import androidx.credentials.exceptions.domerrors.NotSupportedError
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerFailure
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PasswordResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PasswordSavedResponse
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
@@ -42,19 +47,37 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_VALIDATION_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure
+import timber.log.Timber
 
 internal class ReturnPasskeyRegistration(
     private val credentialManagerCallback: CredentialManagerCallback,
-) : ReturnPasskeyResponseStrategy {
-    override fun returnResponse(responseJson: String) {
-        val resultIntent = Intent()
-        PendingIntentHandler.setCreateCredentialResponse(resultIntent, CreatePublicKeyCredentialResponse(responseJson))
-        credentialManagerCallback.setResultAndFinish(Activity.RESULT_OK, resultIntent)
+) : ReturnCredentialResponseStrategy {
+    override fun returnResponse(response: CredentialManagerResponse) {
+        when (response) {
+            is PublicKeyResponse -> {
+                val resultIntent = Intent()
+                PendingIntentHandler.setCreateCredentialResponse(
+                    resultIntent,
+                    CreatePublicKeyCredentialResponse(response.responseJson),
+                )
+                credentialManagerCallback.setResultAndFinish(Activity.RESULT_OK, resultIntent)
+            }
+            is PasswordResponse, PasswordSavedResponse -> {
+                Timber.w("[CredMan] The response is not a passkey registration, cancelling")
+                credentialManagerCallback.setResultAndFinish(Activity.RESULT_CANCELED, Intent())
+            }
+        }
     }
 
-    override fun returnFailure(failure: PasskeyFailure) {
+    override fun returnFailure(failure: CredentialManagerFailure) {
+        val exception =
+            when (failure) {
+                is PasskeyFailure -> createCredentialException(failure)
+                is PasswordFailure -> CreateCredentialUnknownException()
+            }
         val resultIntent = Intent()
-        PendingIntentHandler.setCreateCredentialException(resultIntent, createCredentialException(failure))
+        PendingIntentHandler.setCreateCredentialException(resultIntent, exception)
         credentialManagerCallback.setResultAndFinish(Activity.RESULT_OK, resultIntent)
     }
 

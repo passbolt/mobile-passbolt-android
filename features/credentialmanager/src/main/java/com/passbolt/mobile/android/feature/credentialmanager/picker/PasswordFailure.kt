@@ -21,12 +21,11 @@
  * @since v1.0
  */
 
-package com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy
+package com.passbolt.mobile.android.feature.credentialmanager.picker
 
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
-
-internal interface ReturnPasskeyResponseStrategy {
-    fun returnResponse(responseJson: String)
-
-    fun returnFailure(failure: PasskeyFailure)
+internal enum class PasswordFailure : CredentialManagerFailure {
+    PASSWORD_FETCH_FAILURE,
+    PASSWORD_DECRYPTION_FAILURE,
+    PASSWORD_MISSING,
+    PASSWORD_SAVE_FAILED,
 }

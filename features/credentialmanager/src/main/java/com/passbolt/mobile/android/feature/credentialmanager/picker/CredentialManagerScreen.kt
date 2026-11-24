@@ -43,6 +43,8 @@ import com.passbolt.mobile.android.feature.authentication.compose.Authentication
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSKEY_ENTRY
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
+import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.AuthenticationDismissed
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.Initialize
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.MfaClosed
@@ -51,7 +53,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.NavigateToAuth
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnResponse
-import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnPasskeyResponseStrategy
+import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnCredentialResponseStrategy
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
@@ -59,7 +61,7 @@ import com.passbolt.mobile.android.core.localization.R as LocalizationR
 @Composable
 internal fun CredentialManagerScreen(
     request: CredentialManagerRequest,
-    returnPasskeyResponseStrategy: ReturnPasskeyResponseStrategy,
+    returnCredentialResponseStrategy: ReturnCredentialResponseStrategy,
     onCancel: () -> Unit,
     viewModel: CredentialManagerViewModel = koinViewModel(parameters = { parametersOf(request) }),
 ) {
@@ -96,12 +98,12 @@ internal fun CredentialManagerScreen(
                     ),
                 )
             Cancel -> onCancel()
-            is ReturnResponse -> returnPasskeyResponseStrategy.returnResponse(sideEffect.responseJson)
+            is ReturnResponse -> returnCredentialResponseStrategy.returnResponse(sideEffect.response)
             is ReturnFailure -> {
                 Toast
-                    .makeText(context, getPasskeyFailureMessage(context, sideEffect.failure), Toast.LENGTH_LONG)
+                    .makeText(context, getFailureMessage(context, sideEffect.failure), Toast.LENGTH_LONG)
                     .show()
-                returnPasskeyResponseStrategy.returnFailure(sideEffect.failure)
+                returnCredentialResponseStrategy.returnFailure(sideEffect.failure)
             }
         }
     }
@@ -129,5 +131,6 @@ internal fun CredentialManagerScreen(
 private fun progressMessage(requestKind: CredentialManagerRequestKind): String? =
     when (requestKind) {
         PASSKEY_CREATION -> stringResource(LocalizationR.string.credential_manager_saving_passkey)
-        PASSKEY_ENTRY -> null
+        PASSWORD_CREATION -> stringResource(LocalizationR.string.credential_manager_saving_password)
+        PASSKEY_ENTRY, PASSWORD_ENTRY -> null
     }
