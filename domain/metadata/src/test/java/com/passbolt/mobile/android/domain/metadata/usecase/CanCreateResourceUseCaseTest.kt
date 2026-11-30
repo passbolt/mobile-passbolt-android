@@ -29,10 +29,14 @@ import com.passbolt.mobile.android.domain.metadata.usecase.db.GetLocalMetadataKe
 import com.passbolt.mobile.android.ui.MetadataKeysSettingsModel
 import com.passbolt.mobile.android.ui.MetadataTypeModel
 import com.passbolt.mobile.android.ui.MetadataTypesSettingsModel
+import com.passbolt.mobile.android.ui.ParsedMetadataKeyModel
+import com.passbolt.mobile.android.ui.ParsedMetadataPrivateKeyModel
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 class CanCreateResourceUseCaseTest {
@@ -80,4 +84,96 @@ class CanCreateResourceUseCaseTest {
 
             assertThat(result.canCreateResource).isFalse()
         }
+
+    @Test
+    fun `without a requested type a v4 default type allows creation without further checks`() =
+        runTest {
+            stubTypesSettings(defaultMetadataType = MetadataTypeModel.V4, allowCreationOfV5Resources = false)
+
+            val result = useCase.execute(CanCreateResourceUseCase.Input())
+
+            assertThat(result.canCreateResource).isTrue()
+            verifyNoInteractions(getMetadataKeysSettingsUseCase, getLocalMetadataKeysUseCase)
+        }
+
+    @Test
+    fun `a requested v5 type is denied when v5 creation is not allowed although the default type is v4`() =
+        runTest {
+            stubTypesSettings(defaultMetadataType = MetadataTypeModel.V4, allowCreationOfV5Resources = false)
+
+            val result = useCase.execute(CanCreateResourceUseCase.Input(metadataType = MetadataTypeModel.V5))
+
+            assertThat(result.canCreateResource).isFalse()
+        }
+
+    @Test
+    fun `a requested v5 type is allowed with personal keys although the default type is v4`() =
+        runTest {
+            stubTypesSettings(defaultMetadataType = MetadataTypeModel.V4, allowCreationOfV5Resources = true)
+            stubKeysSettings(allowUsageOfPersonalKeys = true)
+            whenever(getLocalMetadataKeysUseCase.execute(any())).thenReturn(emptyList())
+
+            val result = useCase.execute(CanCreateResourceUseCase.Input(metadataType = MetadataTypeModel.V5))
+
+            assertThat(result.canCreateResource).isTrue()
+        }
+
+    @Test
+    fun `a requested v5 type without personal keys is denied without a shared encryption key although the default type is v4`() =
+        runTest {
+            stubTypesSettings(defaultMetadataType = MetadataTypeModel.V4, allowCreationOfV5Resources = true)
+            stubKeysSettings(allowUsageOfPersonalKeys = false)
+            whenever(getLocalMetadataKeysUseCase.execute(any())).thenReturn(emptyList())
+
+            val result = useCase.execute(CanCreateResourceUseCase.Input(metadataType = MetadataTypeModel.V5))
+
+            assertThat(result.canCreateResource).isFalse()
+        }
+
+    @Test
+    fun `a requested v5 type without personal keys is allowed with a shared encryption key although the default type is v4`() =
+        runTest {
+            stubTypesSettings(defaultMetadataType = MetadataTypeModel.V4, allowCreationOfV5Resources = true)
+            stubKeysSettings(allowUsageOfPersonalKeys = false)
+            val sharedKey =
+                mock<ParsedMetadataKeyModel> {
+                    on { metadataPrivateKeys } doReturn listOf(mock<ParsedMetadataPrivateKeyModel>())
+                }
+            whenever(getLocalMetadataKeysUseCase.execute(any())).thenReturn(listOf(sharedKey))
+
+            val result = useCase.execute(CanCreateResourceUseCase.Input(metadataType = MetadataTypeModel.V5))
+
+            assertThat(result.canCreateResource).isTrue()
+        }
+
+    private suspend fun stubTypesSettings(
+        defaultMetadataType: MetadataTypeModel,
+        allowCreationOfV5Resources: Boolean,
+    ) {
+        whenever(getMetadataTypesSettingsUseCase.execute(Unit)).thenReturn(
+            GetMetadataTypesSettingsUseCase.Output(
+                MetadataTypesSettingsModel(
+                    defaultMetadataType = defaultMetadataType,
+                    defaultFolderType = defaultMetadataType,
+                    defaultTagType = defaultMetadataType,
+                    allowCreationOfV5Resources = allowCreationOfV5Resources,
+                    allowCreationOfV5Folders = true,
+                    allowCreationOfV5Tags = true,
+                    allowCreationOfV4Resources = true,
+                    allowCreationOfV4Folders = true,
+                    allowCreationOfV4Tags = true,
+                    allowV4V5Upgrade = false,
+                    allowV5V4Downgrade = false,
+                ),
+            ),
+        )
+    }
+
+    private suspend fun stubKeysSettings(allowUsageOfPersonalKeys: Boolean) {
+        whenever(getMetadataKeysSettingsUseCase.execute(Unit)).thenReturn(
+            GetMetadataKeysSettingsUseCase.Output(
+                MetadataKeysSettingsModel(allowUsageOfPersonalKeys = allowUsageOfPersonalKeys, zeroKnowledgeKeyShare = false),
+            ),
+        )
+    }
 }

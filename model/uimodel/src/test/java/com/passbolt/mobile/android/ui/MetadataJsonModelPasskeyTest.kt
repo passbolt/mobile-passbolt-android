@@ -127,4 +127,21 @@ class MetadataJsonModelPasskeyTest : KoinTest {
         assertThat(reread.credentialId).isEqualTo("Y3JlZGVudGlhbC1pZC0wMQ")
         assertThat(reread.userHandle).isEqualTo("dXNlci1oYW5kbGU")
     }
+
+    @Test
+    fun `the prf support flag reads only a json boolean`() {
+        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": true}""").prfSupport).isTrue()
+        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": false}""").prfSupport).isFalse()
+        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": "true"}""").prfSupport).isNull()
+        assertThat(MetadataJsonModel("""{"name": "Example"}""").prfSupport).isNull()
+    }
+
+    @Test
+    fun `the prf support flag is written as a json boolean`() {
+        val metadata = MetadataJsonModel.empty()
+
+        metadata.prfSupport = true
+
+        assertThat(MetadataJsonModel(metadata.json).prfSupport).isTrue()
+    }
 }

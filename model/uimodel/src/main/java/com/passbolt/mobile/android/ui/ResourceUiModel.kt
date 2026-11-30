@@ -3,6 +3,7 @@ package com.passbolt.mobile.android.ui
 import com.passbolt.mobile.android.common.extension.isInFuture
 import com.passbolt.mobile.android.jsonmodel.CachedJsonModel
 import com.passbolt.mobile.android.jsonmodel.ParsedJson
+import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathNullableBooleanDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathNullableStringDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathNullableStringListDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathStringDelegate
@@ -127,6 +128,8 @@ data class MetadataJsonModel(
     var userHandle: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "user_handle")
 
     var rpId: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "rp_id")
+
+    var prfSupport: Boolean? by RootRelativeJsonPathNullableBooleanDelegate(jsonPath = "prf_support")
 
     fun getMainUri(contentType: ContentType) =
         if (contentType.isV5()) {

@@ -54,7 +54,7 @@ class PasskeyBeginPhaseResolver(
 
     suspend fun createEntryAccountEmail(): String? {
         if (!isPasskeyTypeOffered()) return null
-        if (!resourceAccessInteractor.canCreateResource(folderId = null)) {
+        if (!resourceAccessInteractor.canCreateV5Resource(folderId = null)) {
             Timber.d("[CredMan] The selected account cannot create resources at the root")
             return null
         }

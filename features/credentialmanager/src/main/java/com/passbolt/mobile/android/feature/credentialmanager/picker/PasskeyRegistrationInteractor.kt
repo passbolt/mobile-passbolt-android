@@ -133,7 +133,7 @@ internal class PasskeyRegistrationInteractor(
                 .isNotEmpty()
 
     private suspend fun canCreateAtRoot(): Boolean =
-        resourceAccessInteractor.canCreateResource(folderId = null).also { isAllowed ->
+        resourceAccessInteractor.canCreateV5Resource(folderId = null).also { isAllowed ->
             if (!isAllowed) {
                 Timber.w("[CredMan] The selected account cannot create resources at the root")
             }
@@ -215,12 +215,13 @@ internal class PasskeyRegistrationInteractor(
         storedCredentialId: String,
     ): MetadataJsonModel =
         MetadataJsonModel.empty().apply {
-            name = options.rpName ?: options.rpId
+            name = options.rpName?.takeIf { it.isNotBlank() } ?: options.rpId
             username = options.userName.orEmpty()
             uris = listOf("$RELYING_PARTY_URI_SCHEME$storedRelyingPartyId")
             rpId = storedRelyingPartyId
             credentialId = storedCredentialId
             userHandle = options.userHandle
+            prfSupport = true
         }
 
     private fun passkeySecret(

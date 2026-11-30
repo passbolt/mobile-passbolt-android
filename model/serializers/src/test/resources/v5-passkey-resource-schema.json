@@ -109,6 +109,9 @@
       "minLength": 2,
       "maxLength": 86,
       "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "prf_support": {
+      "type": "boolean"
     }
   }
 }

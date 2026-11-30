@@ -29,7 +29,6 @@ import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCa
 import com.passbolt.mobile.android.core.passphrasememorycache.PotentialPassphrase
 import com.passbolt.mobile.android.core.passphrasememorycache.PotentialPassphrase.Passphrase
 import com.passbolt.mobile.android.core.passphrasememorycache.PotentialPassphrase.PassphraseNotPresent
-import com.passbolt.mobile.android.core.passphrasememorycache.usePassphraseCopy
 import com.passbolt.mobile.android.domain.auth.usecase.GetPassphraseUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SystemPromptCipherHolder
 import timber.log.Timber
@@ -74,9 +73,6 @@ internal class SystemBiometricUnlock(
         } else if (cachePassphrase(userId, cipher)) {
             return true
         }
-        if (renewCachedPassphrase()) {
-            return true
-        }
         Timber.w("[CredMan] The system biometric prompt verified the user but no passphrase is available, verifying on screen")
         return false
     }
@@ -117,14 +113,5 @@ internal class SystemBiometricUnlock(
         } catch (exception: Exception) {
             Timber.w(exception, "[CredMan] The passphrase could not be decrypted with the system prompt cipher")
             null
-        }
-
-    private fun renewCachedPassphrase(): Boolean =
-        passphraseMemoryCache.usePassphraseCopy(
-            onPassphraseNotPresent = { false },
-        ) { passphrase ->
-            passphraseMemoryCache.set(passphrase)
-            Timber.d("[CredMan] The system biometric prompt verified the user, the cached passphrase is renewed")
-            true
         }
 }

@@ -86,7 +86,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         wheneverBlocking { isPasskeyTypeOfferedUseCase.execute(Unit) }
             .thenReturn(IsPasskeyTypeOfferedUseCase.Output(isOffered = true))
         whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData(email = ACCOUNT_EMAIL))
-        wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(true)
+        wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
         whenever(ownServerMatcher.matches(any())).thenReturn(false)
     }
 
@@ -182,13 +182,13 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
     fun `the create entry is labelled with the selected account's email when creation is allowed at the root`() =
         runTest {
             assertThat(resolver.createEntryAccountEmail()).isEqualTo(ACCOUNT_EMAIL)
-            verify(resourceAccessInteractor).canCreateResource(null)
+            verify(resourceAccessInteractor).canCreateV5Resource(null)
         }
 
     @Test
     fun `no create entry when the account cannot create resources at the root`() =
         runTest {
-            whenever(resourceAccessInteractor.canCreateResource(null)).thenReturn(false)
+            whenever(resourceAccessInteractor.canCreateV5Resource(null)).thenReturn(false)
 
             assertThat(resolver.createEntryAccountEmail()).isNull()
         }

@@ -100,15 +100,13 @@ class SystemBiometricUnlockTest {
     }
 
     @Test
-    fun `a successful prompt without a held cipher renews a still cached passphrase and wipes the copy`() {
-        val cachedCopy = PASSPHRASE.toByteArray()
-        whenever(passphraseMemoryCache.get()) doReturn Passphrase(cachedCopy)
-        val cached = captureCachedPassphrase()
+    fun `a successful prompt without a held cipher verifies on screen and leaves a still cached passphrase untouched`() {
+        whenever(passphraseMemoryCache.get()) doReturn Passphrase(PASSPHRASE.toByteArray())
 
-        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isTrue()
+        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isFalse()
 
-        assertThat(cached.value).isEqualTo(PASSPHRASE.toByteArray())
-        assertThat(cachedCopy).isEqualTo(ByteArray(cachedCopy.size))
+        verify(passphraseMemoryCache, never()).get()
+        verify(passphraseMemoryCache, never()).set(any())
         verifyNoInteractions(getPassphraseUseCase)
     }
 
@@ -123,30 +121,28 @@ class SystemBiometricUnlockTest {
     }
 
     @Test
-    fun `a cipher held for another account is invalidated and the cached passphrase is renewed`() {
+    fun `a cipher held for another account is invalidated and the user is verified on screen`() {
         systemPromptCipherHolder.cipherFor(ANOTHER_USER_ID) { cipher }
         whenever(passphraseMemoryCache.get()) doReturn Passphrase(PASSPHRASE.toByteArray())
-        val cached = captureCachedPassphrase()
 
-        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isTrue()
+        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isFalse()
 
-        assertThat(cached.value).isEqualTo(PASSPHRASE.toByteArray())
+        verify(passphraseMemoryCache, never()).set(any())
         verifyNoInteractions(getPassphraseUseCase)
         verify(cipher).doFinal()
         assertThat(systemPromptCipherHolder.take(ANOTHER_USER_ID)).isNull()
     }
 
     @Test
-    fun `a passphrase that cannot be decrypted invalidates the cipher and falls back to a still cached passphrase`() {
+    fun `a passphrase that cannot be decrypted invalidates the cipher and verifies on screen despite a cached passphrase`() {
         holdCipher()
         whenever(getPassphraseUseCase.execute(GetPassphraseUseCase.Input(USER_ID, cipher))) doThrow
             IllegalStateException("Key user not authenticated")
         whenever(passphraseMemoryCache.get()) doReturn Passphrase(PASSPHRASE.toByteArray())
-        val cached = captureCachedPassphrase()
 
-        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isTrue()
+        assertThat(systemBiometricUnlock.unlock(USER_ID, successfulResult())).isFalse()
 
-        assertThat(cached.value).isEqualTo(PASSPHRASE.toByteArray())
+        verify(passphraseMemoryCache, never()).set(any())
         verify(cipher).doFinal()
     }
 

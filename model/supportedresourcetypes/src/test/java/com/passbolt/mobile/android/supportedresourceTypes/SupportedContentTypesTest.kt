@@ -71,6 +71,12 @@ class SupportedContentTypesTest {
     }
 
     @Test
+    fun `passkey is the only type supporting expiry that gets no default expiry on create`() {
+        assertThat(SupportedContentTypes.resourcesSlugsWithDefaultExpiryOnCreate)
+            .containsExactlyElementsIn(SupportedContentTypes.resourcesSlugsSupportingExpiry.filterNot { it == V5Passkey })
+    }
+
+    @Test
     fun `passkey carries username and metadata description and no other secret`() {
         assertThat(V5Passkey.isPasskey()).isTrue()
         assertThat(V5Passkey.isV5()).isTrue()

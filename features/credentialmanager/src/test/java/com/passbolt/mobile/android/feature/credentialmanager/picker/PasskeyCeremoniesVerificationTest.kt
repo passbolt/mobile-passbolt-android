@@ -139,7 +139,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
         wheneverBlocking { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
         whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData())
         wheneverBlocking { passkeyCandidatesProvider.passkeysMatching(any()) }.thenReturn(emptyList())
-        wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(true)
+        wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
         wheneverBlocking { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
             .thenReturn(flowOf(Success(RESOURCE_ID, RP_NAME)))
         whenever(secretPropertiesActionsInteractorFactory.create(any())).thenReturn(secretPropertiesActionsInteractor)

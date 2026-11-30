@@ -345,6 +345,9 @@
     <string name="resource_details_passkey_header">Passkey</string>
     <string name="resource_details_passkey_relying_party">Relying party</string>
     <string name="resource_details_passkey_modified">Last modified</string>
+    <string name="resource_details_passkey_prf">PRF</string>
+    <string name="resource_details_passkey_prf_supported">Supported</string>
+    <string name="resource_details_passkey_prf_not_supported">Not supported</string>
     <string name="resource_details_tags_header">Tags</string>
     <string name="hidden_secret"
         translatable="false">••••••••••••••••••</string>
