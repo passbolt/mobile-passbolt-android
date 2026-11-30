@@ -30,6 +30,8 @@ import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.exceptions.domerrors.NotAllowedError
+import androidx.credentials.exceptions.domerrors.NotSupportedError
+import androidx.credentials.exceptions.domerrors.SyntaxError
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerFailure
@@ -42,6 +44,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -83,6 +87,8 @@ internal class ReturnPasskeyAssertion(
     private fun getCredentialException(failure: PasskeyFailure): GetCredentialException =
         when (failure) {
             RELYING_PARTY_NOT_ALLOWED -> GetPublicKeyCredentialDomException(NotAllowedError())
+            PRF_REQUEST_NOT_SUPPORTED -> GetPublicKeyCredentialDomException(NotSupportedError())
+            PRF_REQUEST_INVALID -> GetPublicKeyCredentialDomException(SyntaxError())
             SECRET_FETCH_FAILURE,
             SECRET_DECRYPTION_FAILURE,
             SECRET_VALIDATION_FAILURE,

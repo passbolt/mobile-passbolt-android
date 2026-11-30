@@ -149,10 +149,41 @@ class RegistrationResponseBuilderTest : KoinTest {
         assertThat(authenticatorData.copyOfRange(0, 32)).isEqualTo("login.example.com".toByteArray().sha256())
     }
 
+    @Test
+    fun `an enabled prf output follows credProps in the extension results`() {
+        val extensionResults = registrationResponse(BROWSER, PasskeyPrfOutput(enabled = true))["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults.toString()).isEqualTo("""{"credProps":{"rk":true},"prf":{"enabled":true}}""")
+    }
+
+    @Test
+    fun `prf results at registration are returned as unpadded base64url next to enabled`() {
+        val prf = PasskeyPrfOutput(enabled = true, results = PasskeyPrfValues(ByteArray(32) { 1 }, ByteArray(32) { 2 }))
+
+        val extensionResults = registrationResponse(BROWSER, prf)["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults["prf"].asJsonObject.toString())
+            .isEqualTo(
+                """{"enabled":true,"results":{"first":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",""" +
+                    """"second":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"}}""",
+            )
+    }
+
+    @Test
+    fun `a prf output changes neither the authenticator data nor the attestation object`() {
+        val response = registrationResponse(BROWSER, PasskeyPrfOutput(enabled = true))["response"].asJsonObject
+
+        assertThat(decodeBase64Url(response["authenticatorData"].asString).toHex()).isEqualTo(REGISTRATION_AUTHENTICATOR_DATA_HEX)
+        assertThat(decodeBase64Url(response["attestationObject"].asString).toHex()).isEqualTo(NONE_ATTESTATION_OBJECT_HEX)
+    }
+
     private fun creationOptions(caller: WebAuthnCaller) = (parser.parse(creationRequest(), caller) as Parsed).options
 
-    private fun registrationResponse(caller: WebAuthnCaller): JsonObject =
-        JsonParser.parseString(builder.build(creationOptions(caller), caller, AAGUID, CREDENTIAL_ID, publicKey)).asJsonObject
+    private fun registrationResponse(
+        caller: WebAuthnCaller,
+        prf: PasskeyPrfOutput? = null,
+    ): JsonObject =
+        JsonParser.parseString(builder.build(creationOptions(caller), caller, AAGUID, CREDENTIAL_ID, publicKey, prf)).asJsonObject
 
     private fun clientDataJson(response: JsonObject) =
         String(decodeBase64Url(response["response"].asJsonObject["clientDataJSON"].asString), Charsets.UTF_8)

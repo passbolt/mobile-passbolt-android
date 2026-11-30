@@ -28,6 +28,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.passbolt.mobile.android.core.webauthn.AssertionResponseBuilder
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfValues
 import com.passbolt.mobile.android.core.webauthn.PasskeyRequestOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Valid
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidator
@@ -55,6 +57,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAsser
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.NoLongerMatching
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -424,16 +428,209 @@ class PasskeyAssertionSignerTest : KoinTest {
             assertThat(seed).isEqualTo(ByteArray(32))
         }
 
-    private fun signer(passkeySecretValidator: PasskeySecretValidator) =
-        PasskeyAssertionSigner(
-            passkeyRequestOptionsParser = get<PasskeyRequestOptionsParser>(),
-            passkeyCandidatesProvider = passkeyCandidatesProvider,
-            passkeyMatcher = PasskeyMatcher(),
-            callerVerifier = callerVerifier,
-            secretPropertiesActionsInteractorFactory = secretPropertiesActionsInteractorFactory,
-            passkeySecretValidator = passkeySecretValidator,
-            assertionResponseBuilder = get<AssertionResponseBuilder>(),
-        )
+    @Test
+    fun `a prf input is answered with the output of the seed stored with user verification`() =
+        runTest {
+            stubSecretWithSeeds()
+
+            val response = signedResponse(signer.sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER))
+
+            assertThat(response["clientExtensionResults"].asJsonObject.toString())
+                .isEqualTo("""{"prf":{"results":{"first":"$PRF_OUTPUT"}}}""")
+        }
+
+    @Test
+    fun `two prf inputs are answered with two outputs`() =
+        runTest {
+            stubSecretWithSeeds()
+            val request = getRequest(extensions = prfExtension(second = SECOND_PRF_INPUT))
+
+            val response = signedResponse(signer.sign(RESOURCE_ID, request, null, BROWSER))
+
+            assertThat(response["clientExtensionResults"].asJsonObject.toString())
+                .isEqualTo("""{"prf":{"results":{"first":"$PRF_OUTPUT","second":"$SECOND_PRF_OUTPUT"}}}""")
+        }
+
+    @Test
+    fun `the evalByCredential entry of the signed passkey wins over eval, padded keys included`() =
+        runTest {
+            stubSecretWithSeeds()
+            val request =
+                getRequest(
+                    allowedCredentialIds = listOf(CREDENTIAL_ID_BASE64URL, OTHER_CREDENTIAL_ID_BASE64URL),
+                    extensions = prfExtension(evalByCredential = mapOf("$CREDENTIAL_ID_BASE64URL=" to OTHER_PRF_INPUT)),
+                )
+
+            val response = signedResponse(signer.sign(RESOURCE_ID, request, null, BROWSER))
+
+            assertThat(prfResult(response).toString()).isEqualTo("""{"results":{"first":"$OTHER_PRF_OUTPUT"}}""")
+        }
+
+    @Test
+    fun `an evalByCredential entry of another passkey leaves eval as the input`() =
+        runTest {
+            stubSecretWithSeeds()
+            val request =
+                getRequest(
+                    allowedCredentialIds = listOf(CREDENTIAL_ID_BASE64URL, OTHER_CREDENTIAL_ID_BASE64URL),
+                    extensions = prfExtension(evalByCredential = mapOf(OTHER_CREDENTIAL_ID_BASE64URL to OTHER_PRF_INPUT)),
+                )
+
+            val response = signedResponse(signer.sign(RESOURCE_ID, request, null, BROWSER))
+
+            assertThat(prfResult(response).toString()).isEqualTo("""{"results":{"first":"$PRF_OUTPUT"}}""")
+        }
+
+    @Test
+    fun `a prf request with no input for the signed passkey is answered with an empty prf member`() =
+        runTest {
+            stubSecretWithSeeds()
+            val request =
+                getRequest(
+                    allowedCredentialIds = listOf(CREDENTIAL_ID_BASE64URL, OTHER_CREDENTIAL_ID_BASE64URL),
+                    extensions = prfExtension(eval = null, evalByCredential = mapOf(OTHER_CREDENTIAL_ID_BASE64URL to OTHER_PRF_INPUT)),
+                )
+
+            val response = signedResponse(signer.sign(RESOURCE_ID, request, null, BROWSER))
+
+            assertThat(response["clientExtensionResults"].asJsonObject.toString()).isEqualTo("""{"prf":{}}""")
+        }
+
+    @Test
+    fun `a prf request for a passkey without seeds is signed and answered as not enabled`() =
+        runTest {
+            val response = signedResponse(signer.sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER))
+
+            val ownClientDataHash = decodeBase64Url(response["response"].asJsonObject["clientDataJSON"].asString).sha256()
+            assertThat(response["clientExtensionResults"].asJsonObject.toString()).isEqualTo("""{"prf":{"enabled":false}}""")
+            assertThat(verifies(response, ownClientDataHash)).isTrue()
+        }
+
+    @Test
+    fun `a request without prf evaluates nothing even when the secret has seeds`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            stubSecretWithSeeds()
+
+            val response = signedResponse(signer(get<PasskeySecretValidator>(), evaluator).sign(RESOURCE_ID, getRequest(), null, BROWSER))
+
+            assertThat(response["clientExtensionResults"].asJsonObject.keySet()).isEmpty()
+            verifyNoInteractions(evaluator)
+        }
+
+    @Test
+    fun `evalByCredential without allowed credentials is refused as not supported before the secret is fetched`() =
+        runTest {
+            val request = getRequest(extensions = prfExtension(evalByCredential = mapOf(CREDENTIAL_ID_BASE64URL to OTHER_PRF_INPUT)))
+
+            assertThat(signer.sign(RESOURCE_ID, request, null, BROWSER)).isEqualTo(Refused(PRF_REQUEST_NOT_SUPPORTED))
+
+            verifyNoInteractions(secretPropertiesActionsInteractorFactory)
+        }
+
+    @Test
+    fun `a prf input that cannot be read is refused as invalid before the secret is fetched`() =
+        runTest {
+            val request = getRequest(extensions = prfExtension(eval = "***"))
+
+            assertThat(signer.sign(RESOURCE_ID, request, null, BROWSER)).isEqualTo(Refused(PRF_REQUEST_INVALID))
+
+            verifyNoInteractions(secretPropertiesActionsInteractorFactory)
+        }
+
+    @Test
+    fun `an evalByCredential key outside the allowed credentials is refused as invalid before the secret is fetched`() =
+        runTest {
+            val request =
+                getRequest(
+                    allowedCredentialIds = listOf(CREDENTIAL_ID_BASE64URL),
+                    extensions = prfExtension(evalByCredential = mapOf(OTHER_CREDENTIAL_ID_BASE64URL to OTHER_PRF_INPUT)),
+                )
+
+            assertThat(signer.sign(RESOURCE_ID, request, null, BROWSER)).isEqualTo(Refused(PRF_REQUEST_INVALID))
+
+            verifyNoInteractions(secretPropertiesActionsInteractorFactory)
+        }
+
+    @Test
+    fun `a caller refused for the relying party is refused as not allowed even with an invalid prf input`() =
+        runTest {
+            wheneverBlocking { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
+            val request = getRequest(extensions = prfExtension(eval = "***"))
+
+            assertThat(signer.sign(RESOURCE_ID, request, null, NATIVE_APP)).isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
+        }
+
+    @Test
+    fun `no prf output is computed for a secret that fails validation`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            val secret = SecretJsonModel(secretJson(rpId = "other.com", hmacCredentials = hmacCredentials()))
+            stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, secret))
+
+            val assertion =
+                signer(get<PasskeySecretValidator>(), evaluator).sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER)
+
+            assertThat(assertion).isEqualTo(Refused(SECRET_VALIDATION_FAILURE))
+            verifyNoInteractions(evaluator)
+        }
+
+    @Test
+    fun `an evaluation that throws refuses the sign in and the seed is still wiped`() =
+        runTest {
+            val seed = ByteArray(32) { 1 }
+            val validator =
+                mock<PasskeySecretValidator> {
+                    on { validate(any(), any(), any()) } doReturn Valid(keyPair.private, seed)
+                }
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>()))
+                .thenThrow(IllegalArgumentException("PRF seed must be 32 bytes"))
+
+            val assertion = signer(validator, evaluator).sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER)
+
+            assertThat(assertion).isEqualTo(Refused(SECRET_VALIDATION_FAILURE))
+            assertThat(seed).isEqualTo(ByteArray(32))
+        }
+
+    @Test
+    fun `the prf results are wiped once the response is built`() =
+        runTest {
+            val results = PasskeyPrfValues(ByteArray(32) { 5 }, ByteArray(32) { 6 })
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>())).thenReturn(results)
+            stubSecretWithSeeds()
+
+            val assertion =
+                signer(get<PasskeySecretValidator>(), evaluator).sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER)
+
+            val returned = prfResult(signedResponse(assertion))["results"].asJsonObject
+            assertThat(returned["first"].asString).isEqualTo(ByteArray(32) { 5 }.toBase64Url())
+            assertThat(returned["second"].asString).isEqualTo(ByteArray(32) { 6 }.toBase64Url())
+            assertThat(results.first).isEqualTo(ByteArray(32))
+            assertThat(results.second).isEqualTo(ByteArray(32))
+        }
+
+    private fun signer(
+        passkeySecretValidator: PasskeySecretValidator,
+        passkeyPrfEvaluator: PasskeyPrfEvaluator = get<PasskeyPrfEvaluator>(),
+    ) = PasskeyAssertionSigner(
+        passkeyRequestOptionsParser = get<PasskeyRequestOptionsParser>(),
+        passkeyCandidatesProvider = passkeyCandidatesProvider,
+        passkeyMatcher = PasskeyMatcher(),
+        callerVerifier = callerVerifier,
+        secretPropertiesActionsInteractorFactory = secretPropertiesActionsInteractorFactory,
+        passkeySecretValidator = passkeySecretValidator,
+        assertionResponseBuilder = get<AssertionResponseBuilder>(),
+        passkeyPrfEvaluator = passkeyPrfEvaluator,
+    )
+
+    private fun stubSecretWithSeeds() {
+        val secret = SecretJsonModel(secretJson(hmacCredentials = hmacCredentials()))
+        stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, secret))
+    }
+
+    private fun prfResult(response: JsonObject): JsonObject = response["clientExtensionResults"].asJsonObject["prf"].asJsonObject
 
     private fun stubDecryptedSecret(result: SecretPropertyActionResult<SecretJsonModel>) {
         wheneverBlocking { secretPropertiesActionsInteractor.provideDecryptedSecret() }.thenReturn(flowOf(result))
@@ -528,12 +725,45 @@ class PasskeyAssertionSignerTest : KoinTest {
             addProperty("cred_without_uv", credWithoutUv)
         }
 
+    private fun prfExtension(
+        eval: String? = PRF_INPUT,
+        second: String? = null,
+        evalByCredential: Map<String, String> = emptyMap(),
+    ): JsonObject =
+        JsonObject().apply {
+            add(
+                "prf",
+                JsonObject().apply {
+                    eval?.let { add("eval", prfValues(it, second)) }
+                    if (evalByCredential.isNotEmpty()) {
+                        add("evalByCredential", prfValuesByCredential(evalByCredential))
+                    }
+                },
+            )
+        }
+
+    private fun prfValuesByCredential(evalByCredential: Map<String, String>): JsonObject =
+        JsonObject().apply {
+            evalByCredential.forEach { (credentialId, first) -> add(credentialId, prfValues(first, null)) }
+        }
+
+    private fun prfValues(
+        first: String,
+        second: String?,
+    ): JsonObject =
+        JsonObject().apply {
+            addProperty("first", first)
+            second?.let { addProperty("second", it) }
+        }
+
     private fun getRequest(
         rpId: String? = RP_ID,
         allowedCredentialIds: List<String> = emptyList(),
+        extensions: JsonObject? = null,
     ): String =
         JsonObject()
             .apply {
+                extensions?.let { add("extensions", it) }
                 rpId?.let { addProperty("rpId", it) }
                 addProperty("challenge", CHALLENGE_PADDED)
                 add(
@@ -568,6 +798,12 @@ class PasskeyAssertionSignerTest : KoinTest {
         private const val BROWSER_ORIGIN = "https://example.com"
         private const val NATIVE_PACKAGE = "com.example.app"
         private const val ASSERTION_FLAGS: Byte = 0x1D
+        private const val PRF_INPUT = "cHJmLWlucHV0"
+        private const val SECOND_PRF_INPUT = "cHJmLWlucHV0LTI"
+        private const val OTHER_PRF_INPUT = "b3RoZXItaW5wdXQ"
+        private const val PRF_OUTPUT = "U4W7RExfYxdzF-bq9-lvEC5v0KkvhVeYEZpDhcSHoVI"
+        private const val SECOND_PRF_OUTPUT = "E2HAaCLTpZ5oAMU_EcffsCMVneX3uYcXJVfz5UL5csg"
+        private const val OTHER_PRF_OUTPUT = "t1zAI6yYJiGwEi3O9siG2bwZr2OgL5sDUi4IgdLgHek"
         private const val FINGERPRINT =
             "14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5"
         private val MODIFIED: ZonedDateTime = ZonedDateTime.parse("2026-10-27T10:00:00Z")

@@ -37,6 +37,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -62,6 +64,16 @@ class ReturnPasskeyRegistrationTest {
     @Test
     fun anUnsupportedAlgorithmIsANotSupportedDomError() {
         assertReturnedException(ALGORITHM_NOT_SUPPORTED, "$DOM_EXCEPTION_TYPE/$NOT_SUPPORTED_ERROR_TYPE")
+    }
+
+    @Test
+    fun anUnsupportedPrfRequestIsANotSupportedDomError() {
+        assertReturnedException(PRF_REQUEST_NOT_SUPPORTED, "$DOM_EXCEPTION_TYPE/$NOT_SUPPORTED_ERROR_TYPE")
+    }
+
+    @Test
+    fun anInvalidPrfRequestIsASyntaxDomError() {
+        assertReturnedException(PRF_REQUEST_INVALID, "$DOM_EXCEPTION_TYPE/$SYNTAX_ERROR_TYPE")
     }
 
     @Test
@@ -115,5 +127,6 @@ class ReturnPasskeyRegistrationTest {
         private const val NOT_SUPPORTED_ERROR_TYPE = "androidx.credentials.TYPE_NOT_SUPPORTED_ERROR"
         private const val INVALID_STATE_ERROR_TYPE = "androidx.credentials.TYPE_INVALID_STATE_ERROR"
         private const val NOT_ALLOWED_ERROR_TYPE = "androidx.credentials.TYPE_NOT_ALLOWED_ERROR"
+        private const val SYNTAX_ERROR_TYPE = "androidx.credentials.TYPE_SYNTAX_ERROR"
     }
 }

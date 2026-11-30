@@ -30,6 +30,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -54,6 +56,8 @@ class PasskeyFailureMessageTest {
                 SECRET_FETCH_FAILURE to LocalizationR.string.common_fetch_failure,
                 SECRET_DECRYPTION_FAILURE to LocalizationR.string.common_decryption_failure,
                 SECRET_VALIDATION_FAILURE to LocalizationR.string.common_fetch_failure,
+                PRF_REQUEST_NOT_SUPPORTED to LocalizationR.string.credential_manager_prf_request_invalid,
+                PRF_REQUEST_INVALID to LocalizationR.string.credential_manager_prf_request_invalid,
             )
 
         assertThat(expected.keys).containsExactlyElementsIn(PasskeyFailure.entries)

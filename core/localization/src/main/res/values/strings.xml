@@ -243,6 +243,7 @@
     <string name="credential_manager_own_server_refused">A second factor for Passbolt cannot be kept inside Passbolt</string>
     <string name="credential_manager_passkey_already_exists">A passkey for this account already exists in Passbolt</string>
     <string name="credential_manager_passkey_save_failed">The passkey could not be saved</string>
+    <string name="credential_manager_prf_request_invalid">This app sent an invalid passkey request</string>
     <string name="credential_manager_saving_password">Saving password</string>
     <string name="credential_manager_password_save_failed">The password could not be saved</string>
     <string name="credential_manager_password_missing">This item has no password</string>

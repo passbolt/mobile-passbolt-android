@@ -27,6 +27,10 @@ import com.google.common.truth.Truth.assertThat
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.Invalid
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotRequested
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotSupported
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.Requested
 import com.passbolt.mobile.android.core.webauthn.TestVectors.BROWSER
 import com.passbolt.mobile.android.core.webauthn.TestVectors.NATIVE_APP
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
@@ -251,6 +255,125 @@ class PasskeyCreationOptionsParserTest : KoinTest {
 
         assertThat(options.rpId).isEqualTo("example.com")
     }
+
+    @Test
+    fun `a request without the prf extension asks for no prf`() {
+        assertThat((parser.parse(creationRequest(), BROWSER) as Parsed).options.prf).isEqualTo(NotRequested)
+        assertThat(prfOf("null")).isEqualTo(NotRequested)
+        assertThat(prfOf("{}")).isEqualTo(NotRequested)
+        assertThat(prfOf("""{"credProps":true}""")).isEqualTo(NotRequested)
+        assertThat(prfOf("""{"prf":null}""")).isEqualTo(NotRequested)
+    }
+
+    @Test
+    fun `an empty prf extension asks for prf without inputs`() {
+        val prf = prfOf("""{"prf":{}}""") as Requested
+
+        assertThat(prf.eval).isNull()
+        assertThat(prf.evalByCredential).isEmpty()
+    }
+
+    @Test
+    fun `prf inputs are decoded from base64url, padded or not`() {
+        val prf = prfOf("""{"prf":{"eval":{"first":"AAECAw==","second":"BAUG"}}}""") as Requested
+
+        assertThat(prf.eval!!.first).isEqualTo(byteArrayOf(0, 1, 2, 3))
+        assertThat(prf.eval!!.second).isEqualTo(byteArrayOf(4, 5, 6))
+    }
+
+    @Test
+    fun `a prf input may be empty and the second one may be absent`() {
+        val empty = prfOf("""{"prf":{"eval":{"first":"","second":""}}}""") as Requested
+        val single = prfOf("""{"prf":{"eval":{"first":"AAECAw","second":null}}}""") as Requested
+
+        assertThat(empty.eval!!.first).isEqualTo(ByteArray(0))
+        assertThat(empty.eval!!.second).isEqualTo(ByteArray(0))
+        assertThat(single.eval!!.second).isNull()
+    }
+
+    @Test
+    fun `a prf input has no size limit`() {
+        val large = ByteArray(100_000) { 7 }
+
+        val prf = prfOf("""{"prf":{"eval":{"first":"${large.toBase64Url()}"}}}""") as Requested
+
+        assertThat(prf.eval!!.first).isEqualTo(large)
+    }
+
+    @Test
+    fun `evalByCredential in a creation request is not supported`() {
+        assertThat(prfOf("""{"prf":{"evalByCredential":{}}}""")).isEqualTo(NotSupported)
+        assertThat(prfOf("""{"prf":{"evalByCredential":{"AAECAw":{"first":"AAEC"}}}}""")).isEqualTo(NotSupported)
+        assertThat(prfOf("""{"prf":{"eval":{"first":"***"},"evalByCredential":{}}}""")).isEqualTo(NotSupported)
+    }
+
+    @Test
+    fun `prf inputs that cannot be read are invalid and the rest of the request is still parsed`() {
+        val unreadable =
+            listOf(
+                "true",
+                "42",
+                "\"AAEC\"",
+                "[]",
+                """{"eval":"AAEC"}""",
+                """{"eval":[]}""",
+                """{"eval":{}}""",
+                """{"eval":{"second":"AAEC"}}""",
+                """{"eval":{"first":null}}""",
+                """{"eval":{"first":42}}""",
+                """{"eval":{"first":"A"}}""",
+                """{"eval":{"first":"***"}}""",
+                """{"eval":{"first":"AA+/"}}""",
+                """{"eval":{"first":"AAEC","second":"***"}}""",
+                """{"eval":{"first":"AAEC","second":42}}""",
+                """{"evalByCredential":[]}""",
+            )
+
+        unreadable.forEach { prf ->
+            val options = (parser.parse(creationRequest(extra = """"extensions":{"prf":$prf}"""), BROWSER) as Parsed).options
+
+            assertThat(options.prf).isEqualTo(Invalid)
+            assertThat(options.rpId).isEqualTo("example.com")
+        }
+    }
+
+    @Test
+    fun `extensions that are not an object make the request malformed`() {
+        assertThat(parser.parse(creationRequest(extra = """"extensions":true"""), BROWSER)).isEqualTo(Malformed)
+        assertThat(parser.parse(creationRequest(extra = """"extensions":[]"""), BROWSER)).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `a prfAlreadyHashed member is reported and leaves the prf input as it is`() {
+        listOf("true", "{}", "\"yes\"", """{"eval":{"first":"AAEC"}}""").forEach { member ->
+            val extensions = """{"prf":{"eval":{"first":"AAECAw"}},"prfAlreadyHashed":$member}"""
+            val options = (parser.parse(creationRequest(extra = """"extensions":$extensions"""), BROWSER) as Parsed).options
+
+            assertThat(options.hasPrfAlreadyHashed).isTrue()
+            assertThat((options.prf as Requested).eval!!.first).isEqualTo(byteArrayOf(0, 1, 2, 3))
+        }
+    }
+
+    @Test
+    fun `a prfAlreadyHashed member without prf is reported while no prf is asked`() {
+        val options = (parser.parse(creationRequest(extra = """"extensions":{"prfAlreadyHashed":true}"""), BROWSER) as Parsed).options
+
+        assertThat(options.hasPrfAlreadyHashed).isTrue()
+        assertThat(options.prf).isEqualTo(NotRequested)
+    }
+
+    @Test
+    fun `an absent, null or false prfAlreadyHashed member is not reported`() {
+        listOf("{}", """{"prf":{}}""", """{"prfAlreadyHashed":null}""", """{"prfAlreadyHashed":false}""").forEach { extensions ->
+            val options = (parser.parse(creationRequest(extra = """"extensions":$extensions"""), BROWSER) as Parsed).options
+
+            assertThat(options.hasPrfAlreadyHashed).isFalse()
+        }
+        assertThat((parser.parse(creationRequest(), BROWSER) as Parsed).options.hasPrfAlreadyHashed).isFalse()
+    }
+
+    private fun prfOf(extensions: String): PasskeyPrfRequest =
+        (parser.parse(creationRequest(extra = """"extensions":$extensions"""), BROWSER) as Parsed).options.prf
 
     private fun creationRequest(
         rp: String? = """{"id":"example.com","name":"Example"}""",

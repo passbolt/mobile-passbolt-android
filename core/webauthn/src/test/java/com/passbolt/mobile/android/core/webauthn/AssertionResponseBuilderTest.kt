@@ -170,12 +170,60 @@ class AssertionResponseBuilderTest : KoinTest {
         assertThrows(InvalidKeyException::class.java) { builder.build(options, BROWSER, CREDENTIAL_ID, userHandle, notEc) }
     }
 
+    @Test
+    fun `prf results are returned as unpadded base64url in the extension results`() {
+        val prf = PasskeyPrfOutput(results = PasskeyPrfValues(ByteArray(32) { 1 }, ByteArray(32) { 2 }))
+
+        val extensionResults = assertionResponse(BROWSER, prf = prf)["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults.toString())
+            .isEqualTo(
+                """{"prf":{"results":{"first":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",""" +
+                    """"second":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"}}}""",
+            )
+    }
+
+    @Test
+    fun `a single prf result has no second member`() {
+        val prf = PasskeyPrfOutput(results = PasskeyPrfValues(ByteArray(32) { 1 }, null))
+
+        val extensionResults = assertionResponse(BROWSER, prf = prf)["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults.toString())
+            .isEqualTo("""{"prf":{"results":{"first":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"}}}""")
+    }
+
+    @Test
+    fun `a prf output without results is an empty prf member`() {
+        val extensionResults = assertionResponse(BROWSER, prf = PasskeyPrfOutput())["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults.toString()).isEqualTo("""{"prf":{}}""")
+    }
+
+    @Test
+    fun `a prf output that is not enabled carries only enabled false`() {
+        val extensionResults = assertionResponse(BROWSER, prf = PasskeyPrfOutput(enabled = false))["clientExtensionResults"].asJsonObject
+
+        assertThat(extensionResults.toString()).isEqualTo("""{"prf":{"enabled":false}}""")
+    }
+
+    @Test
+    fun `a prf output changes neither the authenticator data nor what is signed`() {
+        val prf = PasskeyPrfOutput(results = PasskeyPrfValues(ByteArray(32) { 1 }, null))
+
+        val response = assertionResponse(BROWSER, prf = prf)["response"].asJsonObject
+
+        assertThat(decodeBase64Url(response["authenticatorData"].asString).toHex()).isEqualTo(ASSERTION_AUTHENTICATOR_DATA_HEX)
+        assertThat(verifies(response, decodeBase64Url(response["clientDataJSON"].asString).sha256())).isTrue()
+    }
+
     private fun assertionResponse(
         caller: WebAuthnCaller,
         suppliedClientDataHash: ByteArray? = null,
+        prf: PasskeyPrfOutput? = null,
     ): JsonObject {
         val options = (parser.parse(requestOptions(), caller) as Parsed).options
-        val json = builder.build(options, caller, CREDENTIAL_ID, userHandle, privateKey, suppliedClientDataHash)
+        val json = builder.build(options, caller, CREDENTIAL_ID, userHandle, privateKey, suppliedClientDataHash, prf)
         return JsonParser.parseString(json).asJsonObject
     }
 

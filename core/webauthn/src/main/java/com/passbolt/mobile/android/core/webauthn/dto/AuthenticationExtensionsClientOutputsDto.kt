@@ -28,4 +28,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class AuthenticationExtensionsClientOutputsDto(
     val credProps: CredentialPropertiesOutputDto? = null,
+    val prf: AuthenticationExtensionsPrfOutputsDto? = null,
 )

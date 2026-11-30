@@ -32,6 +32,8 @@ data class PasskeyCreationOptions(
     val challenge: String,
     val algorithms: List<Int>,
     val excludedCredentialIds: List<String>,
+    val prf: PasskeyPrfRequest,
+    val hasPrfAlreadyHashed: Boolean,
 ) {
     fun acceptsEs256() = algorithms.isEmpty() || Es256.COSE_ALGORITHM in algorithms
 }

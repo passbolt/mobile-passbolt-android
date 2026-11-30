@@ -41,6 +41,7 @@ class AssertionResponseBuilder(
         userHandle: ByteArray,
         privateKey: PrivateKey,
         suppliedClientDataHash: ByteArray? = null,
+        prf: PasskeyPrfOutput? = null,
     ): String {
         val clientDataJson = collectedClientDataEncoder.forAssertion(options.challenge, caller)
         val authenticatorData = authenticatorDataEncoder.forAssertion(options.rpId)
@@ -48,7 +49,7 @@ class AssertionResponseBuilder(
         val signature = es256.sign(privateKey, authenticatorData + clientDataHash)
         return publicKeyCredentialJsonBuilder.build(
             credentialId = credentialId,
-            clientExtensionResults = AuthenticationExtensionsClientOutputsDto(),
+            clientExtensionResults = AuthenticationExtensionsClientOutputsDto(prf = prf?.toDto()),
             response =
                 AuthenticatorAssertionResponseDto(
                     clientDataJson = clientDataJson.toBase64Url(),
