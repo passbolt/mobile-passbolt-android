@@ -191,6 +191,28 @@ class ResourceDetailsPasswordViewModelTest : KoinTest {
         }
 
     @Test
+    fun `copy password decryption failure should show error snackbar and copy nothing`() =
+        runTest {
+            val secretPropertiesActionsInteractor: SecretPropertiesActionsInteractor = get()
+            secretPropertiesActionsInteractor.stub {
+                on { providePassword() } doReturn flowOf(SecretPropertyActionResult.DecryptionFailure())
+            }
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(DEFAULT_RESOURCE_MODEL))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CopyPassword)
+
+                val effect = awaitItem()
+                assertIs<ShowErrorSnackbar>(effect)
+                assertThat(effect.type).isEqualTo(ErrorSnackbarType.DECRYPTION_FAILURE)
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `password fetch failure should show error snackbar`() =
         runTest {
             val secretPropertiesActionsInteractor: SecretPropertiesActionsInteractor = get()

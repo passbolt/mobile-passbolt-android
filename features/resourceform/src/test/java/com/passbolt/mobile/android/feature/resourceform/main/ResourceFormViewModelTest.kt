@@ -80,6 +80,7 @@ import com.passbolt.mobile.android.featureflags.usecase.GetFeatureFlagsUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.PasswordAndDescription
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.ui.CaseTypeUiModel
 import com.passbolt.mobile.android.ui.CaseTypeUiModel.LOWERCASE
 import com.passbolt.mobile.android.ui.LeadingContentType
@@ -385,6 +386,29 @@ class ResourceFormViewModelTest : KoinTest {
                 val toast = awaitItem()
                 assertIs<ShowToast>(toast)
                 assertThat(toast.type).isEqualTo(ToastMessage.CREATE_INITIALIZATION_ERROR)
+                assertIs<NavigateBack>(awaitItem())
+            }
+        }
+
+    @Test
+    fun `edit initialization should emit toast and navigate back when the secret is refused`() =
+        runTest {
+            stubEditModeFor(slug = V5PasswordString.slug, contentType = V5PasswordString)
+            val refusingSecretInteractor = mock<SecretPropertiesActionsInteractor>()
+            refusingSecretInteractor.stub {
+                on { provideDecryptedSecret() }.thenReturn(flowOf(SecretPropertyActionResult.DecryptionFailure()))
+            }
+            mockSecretPropertiesActionsInteractorSecretPropertiesActionsInteractorFactory.stub {
+                on { create(any()) }.thenReturn(refusingSecretInteractor)
+            }
+
+            val viewModel: ResourceFormViewModel = get { parametersOf(EDIT_MODE) }
+
+            viewModel.sideEffect.test {
+                advanceUntilIdle()
+                val toast = awaitItem()
+                assertIs<ShowToast>(toast)
+                assertThat(toast.type).isEqualTo(ToastMessage.EDIT_INITIALIZATION_ERROR)
                 assertIs<NavigateBack>(awaitItem())
             }
         }

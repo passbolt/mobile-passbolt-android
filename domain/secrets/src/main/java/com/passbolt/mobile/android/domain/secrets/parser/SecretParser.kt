@@ -32,28 +32,39 @@ import timber.log.Timber
 
 class SecretParser(
     private val secretValidationRunner: JsonSchemaValidationRunner,
+    private val secretTypeMarkerValidator: SecretTypeMarkerValidator,
 ) {
     suspend fun parseSecret(
         slug: String,
         decryptedSecret: String,
     ): DecryptedSecretOrError<SecretJsonModel> =
         try {
-            // in case of simple password the backend returns a string (not a json string)
-            if (secretValidationRunner.isSecretValid(
-                    PlainSecretValidationWrapper(decryptedSecret, ContentType.fromSlug(slug)).validationPlainSecret,
-                    slug,
-                )
-            ) {
-                val parsedSecret = SecretJsonModel(decryptedSecret)
-                DecryptedSecretOrError.DecryptedSecret(parsedSecret)
+            if (secretTypeMarkerValidator.isSecretOfResourceType(ContentType.fromSlug(slug), decryptedSecret)) {
+                parseSecretOfResourceType(slug, decryptedSecret)
             } else {
-                val errorMessage = "Invalid secret in $slug resource type"
-                Timber.e(errorMessage)
-                DecryptedSecretOrError.Error.ValidationError(errorMessage)
+                DecryptedSecretOrError.Error.ValidationError("Secret does not belong to $slug resource type")
             }
-        } catch (exception: Exception) {
-            val errorMessage = "Error during secret parsing: ${exception.message}"
-            Timber.e(exception, errorMessage)
+        } catch (_: Exception) {
+            val errorMessage = "Error during secret parsing in $slug resource type"
+            Timber.e(errorMessage)
             DecryptedSecretOrError.Error.ParsingError(errorMessage)
+        }
+
+    // in case of simple password the backend returns a string (not a json string)
+    private suspend fun parseSecretOfResourceType(
+        slug: String,
+        decryptedSecret: String,
+    ): DecryptedSecretOrError<SecretJsonModel> =
+        if (secretValidationRunner.isSecretValid(
+                PlainSecretValidationWrapper(decryptedSecret, ContentType.fromSlug(slug)).validationPlainSecret,
+                slug,
+            )
+        ) {
+            val parsedSecret = SecretJsonModel(decryptedSecret)
+            DecryptedSecretOrError.DecryptedSecret(parsedSecret)
+        } else {
+            val errorMessage = "Invalid secret in $slug resource type"
+            Timber.e(errorMessage)
+            DecryptedSecretOrError.Error.ValidationError(errorMessage)
         }
 }
