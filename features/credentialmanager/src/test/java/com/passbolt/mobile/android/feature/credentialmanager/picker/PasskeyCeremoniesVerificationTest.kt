@@ -24,9 +24,12 @@
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 import com.google.common.truth.Truth.assertThat
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.passbolt.mobile.android.core.webauthn.AssertionResponseBuilder
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
 import com.passbolt.mobile.android.core.webauthn.PasskeyRequestOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretEncoder
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidator
@@ -119,6 +122,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
             passkeySecretEncoder = get<PasskeySecretEncoder>(),
             resourceCreateActionsInteractor = resourceCreateActionsInteractor,
             registrationResponseBuilder = get<RegistrationResponseBuilder>(),
+            passkeyPrfEvaluator = get<PasskeyPrfEvaluator>(),
         )
     }
 
@@ -131,6 +135,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
             secretPropertiesActionsInteractorFactory = secretPropertiesActionsInteractorFactory,
             passkeySecretValidator = get<PasskeySecretValidator>(),
             assertionResponseBuilder = get<AssertionResponseBuilder>(),
+            passkeyPrfEvaluator = get<PasskeyPrfEvaluator>(),
         )
     }
 
@@ -174,6 +179,43 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
             assertThat(authentication.collectedClientData!!.origin).isEqualTo(Origin.create(NATIVE_APP.caller.origin))
         }
 
+    @Test
+    fun `a prf input gives the same output at registration and at a later sign in with the stored secret`() =
+        runTest {
+            val extensions = """{"prf":{"eval":{"first":"cHJmLWlucHV0","second":"cHJmLWlucHV0LTI"}}}"""
+
+            val registration = registrar.register(creationRequest(extensions), BROWSER) as Registered
+            stubStoredPasskey()
+            val credentialId = JsonParser.parseString(registration.responseJson).asJsonObject["id"].asString
+            val assertion = signer.sign(RESOURCE_ID, getRequest(credentialId, extensions), null, BROWSER) as Signed
+
+            val registeredPrf = prfExtensionResult(registration.responseJson)
+            val signedPrf = prfExtensionResult(assertion.responseJson)
+            val registeredResults = registeredPrf["results"].asJsonObject
+            assertThat(registeredPrf["enabled"].asBoolean).isTrue()
+            assertThat(decodeBase64Url(registeredResults["first"].asString)).hasLength(32)
+            assertThat(decodeBase64Url(registeredResults["second"].asString)).hasLength(32)
+            assertThat(registeredResults["first"].asString).isNotEqualTo(registeredResults["second"].asString)
+            assertThat(signedPrf.keySet()).containsExactly("results")
+            assertThat(signedPrf["results"].asJsonObject).isEqualTo(registeredResults)
+        }
+
+    private fun prfExtensionResult(responseJson: String): JsonObject =
+        JsonParser
+            .parseString(responseJson)
+            .asJsonObject["clientExtensionResults"]
+            .asJsonObject["prf"]
+            .asJsonObject
+
+    private suspend fun stubStoredPasskey() {
+        val createdResource = createdResource()
+        val storedSecret = storedSecret()
+        wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
+            .thenReturn(requireNotNull(createdResource.toPasskeyCandidate()))
+        wheneverBlocking { secretPropertiesActionsInteractor.provideDecryptedSecret() }
+            .thenReturn(flowOf(SecretPropertyActionResult.Success(JSON_SECRET_LABEL, isSecret = true, storedSecret)))
+    }
+
     private suspend fun registeredAndVerified(caller: CallerIdentity): RegistrationData {
         val registration = registrar.register(creationRequest(), caller) as Registered
         val parameters =
@@ -191,12 +233,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
         caller: CallerIdentity,
         suppliedClientDataHash: ByteArray?,
     ): AuthenticationData {
-        val createdResource = createdResource()
-        val storedSecret = storedSecret()
-        wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
-            .thenReturn(requireNotNull(createdResource.toPasskeyCandidate()))
-        wheneverBlocking { secretPropertiesActionsInteractor.provideDecryptedSecret() }
-            .thenReturn(flowOf(SecretPropertyActionResult.Success(JSON_SECRET_LABEL, isSecret = true, storedSecret)))
+        stubStoredPasskey()
         val credentialId = registeredCredentialId(registration)
 
         val assertion =
@@ -260,14 +297,23 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
             .challenge(DefaultChallenge(decodeBase64Url(challenge)))
             .build()
 
-    private fun creationRequest() =
+    private fun creationRequest(extensions: String? = null) =
         """{"rp":{"id":"$RP_ID","name":"$RP_NAME"},""" +
             """"user":{"id":"$USER_HANDLE","name":"alice","displayName":"Alice"},""" +
-            """"challenge":"$REGISTRATION_CHALLENGE","pubKeyCredParams":[{"type":"public-key","alg":-7}]}"""
+            """"challenge":"$REGISTRATION_CHALLENGE","pubKeyCredParams":[{"type":"public-key","alg":-7}]""" +
+            extensionsMember(extensions) +
+            "}"
 
-    private fun getRequest(credentialId: String) =
+    private fun getRequest(
+        credentialId: String,
+        extensions: String? = null,
+    ): String =
         """{"rpId":"$RP_ID","challenge":"$ASSERTION_CHALLENGE",""" +
-            """"allowCredentials":[{"type":"public-key","id":"$credentialId"}]}"""
+            """"allowCredentials":[{"type":"public-key","id":"$credentialId"}]""" +
+            extensionsMember(extensions) +
+            "}"
+
+    private fun extensionsMember(extensions: String?) = extensions?.let { ""","extensions":$it""" }.orEmpty()
 
     private fun accountData() =
         GetSelectedAccountDataUseCase.Output(

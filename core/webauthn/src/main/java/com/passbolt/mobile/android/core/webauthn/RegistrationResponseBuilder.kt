@@ -41,6 +41,7 @@ class RegistrationResponseBuilder(
         aaguid: ByteArray,
         credentialId: ByteArray,
         publicKey: PublicKey,
+        prf: PasskeyPrfOutput? = null,
     ): String {
         val authenticatorData =
             authenticatorDataEncoder.forRegistration(
@@ -52,7 +53,11 @@ class RegistrationResponseBuilder(
         val clientDataJson = collectedClientDataEncoder.forRegistration(options.challenge, caller)
         return publicKeyCredentialJsonBuilder.build(
             credentialId = credentialId,
-            clientExtensionResults = AuthenticationExtensionsClientOutputsDto(credProps = CredentialPropertiesOutputDto(rk = true)),
+            clientExtensionResults =
+                AuthenticationExtensionsClientOutputsDto(
+                    credProps = CredentialPropertiesOutputDto(rk = true),
+                    prf = prf?.toDto(),
+                ),
             response =
                 AuthenticatorAttestationResponseDto(
                     clientDataJson = clientDataJson.toBase64Url(),

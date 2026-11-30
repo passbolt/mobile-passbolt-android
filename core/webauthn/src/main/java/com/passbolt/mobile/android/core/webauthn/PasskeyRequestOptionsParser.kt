@@ -30,6 +30,7 @@ import com.passbolt.mobile.android.core.webauthn.dto.PublicKeyCredentialRequestO
 
 class PasskeyRequestOptionsParser(
     private val requestJsonReader: RequestJsonReader,
+    private val passkeyPrfRequestParser: PasskeyPrfRequestParser,
 ) {
     fun parse(
         requestJson: String,
@@ -42,14 +43,17 @@ class PasskeyRequestOptionsParser(
                     Malformed -> return@parse Malformed
                     RelyingPartyIdMissing -> return@parse RelyingPartyIdMissing
                 }
+            val allowedCredentialIds =
+                options.allowCredentials.orEmpty().map {
+                    boundedBase64UrlOrNull(it.id, CREDENTIAL_ID_MAX_BYTES) ?: return@parse Malformed
+                }
             Parsed(
                 PasskeyRequestOptions(
                     rpId = rpId,
                     challenge = boundedBase64UrlOrNull(options.challenge, CHALLENGE_MAX_BYTES) ?: return@parse Malformed,
-                    allowedCredentialIds =
-                        options.allowCredentials.orEmpty().map {
-                            boundedBase64UrlOrNull(it.id, CREDENTIAL_ID_MAX_BYTES) ?: return@parse Malformed
-                        },
+                    allowedCredentialIds = allowedCredentialIds,
+                    prf = passkeyPrfRequestParser.forAssertion(options.extensions, allowedCredentialIds),
+                    hasPrfAlreadyHashed = passkeyPrfRequestParser.hasAlreadyHashedMember(options.extensions),
                 ),
             )
         }

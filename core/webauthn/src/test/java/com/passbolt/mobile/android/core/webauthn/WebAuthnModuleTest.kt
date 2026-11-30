@@ -62,6 +62,8 @@ class WebAuthnModuleTest : KoinTest {
         assertThat(get<RequestJsonReader>()).isSameInstanceAs(get<RequestJsonReader>())
         assertThat(get<PasskeyKeyMaterialGenerator>()).isSameInstanceAs(get<PasskeyKeyMaterialGenerator>())
         assertThat(get<PasskeySecretValidator>()).isSameInstanceAs(get<PasskeySecretValidator>())
+        assertThat(get<PasskeyPrfEvaluator>()).isSameInstanceAs(get<PasskeyPrfEvaluator>())
+        assertThat(get<PasskeyPrfRequestParser>()).isSameInstanceAs(get<PasskeyPrfRequestParser>())
     }
 
     @Test

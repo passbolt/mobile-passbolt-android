@@ -33,6 +33,14 @@ import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptions
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
 import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteria
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfOutput
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.Invalid
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotRequested
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotSupported
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.Requested
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfValues
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretEncoder
 import com.passbolt.mobile.android.core.webauthn.RegistrationResponseBuilder
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
@@ -62,6 +70,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
@@ -72,6 +82,7 @@ import com.passbolt.mobile.android.ui.MetadataJsonModel
 import kotlinx.coroutines.flow.single
 import timber.log.Timber
 import java.security.PrivateKey
+import java.security.PublicKey
 
 internal class PasskeyRegistrationInteractor(
     private val passkeyCreationOptionsParser: PasskeyCreationOptionsParser,
@@ -83,13 +94,17 @@ internal class PasskeyRegistrationInteractor(
     private val passkeySecretEncoder: PasskeySecretEncoder,
     private val resourceCreateActionsInteractor: ResourceCreateActionsInteractor,
     private val registrationResponseBuilder: RegistrationResponseBuilder,
+    private val passkeyPrfEvaluator: PasskeyPrfEvaluator,
 ) {
     suspend fun register(
         requestJson: String,
         callerIdentity: CallerIdentity,
     ): PasskeyRegistrationResult =
         when (val parsed = passkeyCreationOptionsParser.parse(requestJson, callerIdentity.caller)) {
-            is Parsed -> register(parsed.options, callerIdentity)
+            is Parsed -> {
+                logPrfRequest(parsed.options)
+                register(parsed.options, callerIdentity)
+            }
             RelyingPartyIdMissing -> {
                 Timber.w("[CredMan] Registration refused: the creation request names no relying party id")
                 Refused(RELYING_PARTY_NOT_ALLOWED)
@@ -99,6 +114,17 @@ internal class PasskeyRegistrationInteractor(
                 MalformedRequest
             }
         }
+
+    private fun logPrfRequest(options: PasskeyCreationOptions) {
+        when (val prf = options.prf) {
+            NotRequested -> Timber.d("[CredMan] The creation request does not ask for PRF")
+            is Requested -> Timber.d("[CredMan] The creation request asks for PRF (inputs: %b)", prf.eval != null)
+            NotSupported, Invalid -> Timber.d("[CredMan] The creation request asks for PRF with an input that will be refused")
+        }
+        if (options.hasPrfAlreadyHashed) {
+            Timber.w("[CredMan] The creation request carries prfAlreadyHashed, it is ignored and the input is hashed")
+        }
+    }
 
     private suspend fun register(
         options: PasskeyCreationOptions,
@@ -121,6 +147,8 @@ internal class PasskeyRegistrationInteractor(
             !options.acceptsEs256() -> ALGORITHM_NOT_SUPPORTED
             !callerVerifier.isAllowed(options.rpId, callerIdentity) -> RELYING_PARTY_NOT_ALLOWED
             ownServerMatcher.matches(options.rpId) -> OWN_SERVER_REFUSED
+            options.prf == NotSupported -> PRF_REQUEST_NOT_SUPPORTED
+            options.prf == Invalid -> PRF_REQUEST_INVALID
             isExcludedCredentialHeld(options) -> PASSKEY_ALREADY_EXISTS
             !canCreateAtRoot() -> PASSKEY_SAVE_FAILED
             else -> null
@@ -145,26 +173,68 @@ internal class PasskeyRegistrationInteractor(
     ): PasskeyRegistrationResult {
         val keyPair = passkeyKeyMaterialGenerator.generateKeyPair()
         val credentialId = passkeyKeyMaterialGenerator.generateCredentialId()
-        val storedRelyingPartyId = options.rpId.lowercase()
-        val storedCredentialId = credentialId.toBase64Url()
-        val metadata = passkeyMetadata(options, storedRelyingPartyId, storedCredentialId)
-        val secret = passkeySecret(storedRelyingPartyId, storedCredentialId, keyPair.private)
-        Timber.d("[CredMan] Key material generated, creating the passkey resource")
-        return when (createResource(metadata, secret)) {
-            is Success ->
-                Registered(
-                    registrationResponseBuilder.build(
-                        options = options,
-                        caller = caller,
-                        aaguid = PassboltAaguid.bytes(),
-                        credentialId = credentialId,
-                        publicKey = keyPair.public,
-                    ),
-                ).also { Timber.d("[CredMan] Registration response built, returning the passkey to the caller") }
-            is CannotCreateWithCurrentConfig -> TypeNoLongerOffered
-            else -> Refused(PASSKEY_SAVE_FAILED)
+        val credWithUv = passkeyKeyMaterialGenerator.generateHmacSeed()
+        return try {
+            val storedRelyingPartyId = options.rpId.lowercase()
+            val storedCredentialId = credentialId.toBase64Url()
+            val metadata = passkeyMetadata(options, storedRelyingPartyId, storedCredentialId)
+            val secret = passkeySecret(storedRelyingPartyId, storedCredentialId, keyPair.private, credWithUv)
+            Timber.d("[CredMan] Key material generated, creating the passkey resource")
+            when (createResource(metadata, secret)) {
+                is Success -> registered(options, caller, credentialId, keyPair.public, credWithUv)
+                is CannotCreateWithCurrentConfig -> TypeNoLongerOffered
+                else -> Refused(PASSKEY_SAVE_FAILED)
+            }
+        } finally {
+            credWithUv.erase()
         }
     }
+
+    private fun registered(
+        options: PasskeyCreationOptions,
+        caller: WebAuthnCaller,
+        credentialId: ByteArray,
+        publicKey: PublicKey,
+        credWithUv: ByteArray,
+    ): PasskeyRegistrationResult {
+        val prf = prfOutput(options.prf, credWithUv)
+        return try {
+            Registered(
+                registrationResponseBuilder.build(
+                    options = options,
+                    caller = caller,
+                    aaguid = PassboltAaguid.bytes(),
+                    credentialId = credentialId,
+                    publicKey = publicKey,
+                    prf = prf,
+                ),
+            ).also { Timber.d("[CredMan] Registration response built, returning the passkey to the caller") }
+        } finally {
+            prf?.results?.erase()
+        }
+    }
+
+    private fun prfOutput(
+        request: PasskeyPrfRequest,
+        credWithUv: ByteArray,
+    ): PasskeyPrfOutput? =
+        when (request) {
+            is Requested -> PasskeyPrfOutput(enabled = true, results = request.eval?.let { prfResultsOrNull(credWithUv, it) })
+            NotRequested, NotSupported, Invalid -> null
+        }
+
+    private fun prfResultsOrNull(
+        credWithUv: ByteArray,
+        values: PasskeyPrfValues,
+    ): PasskeyPrfValues? =
+        try {
+            val results = passkeyPrfEvaluator.evaluate(credWithUv, values)
+            Timber.d("[CredMan] PRF requested, output computed for the new passkey (second input: %b)", values.second != null)
+            results
+        } catch (exception: IllegalArgumentException) {
+            Timber.e(exception, "[CredMan] The PRF output could not be computed, the passkey is returned without it")
+            null
+        }
 
     private suspend fun createResource(
         metadata: MetadataJsonModel,
@@ -228,9 +298,9 @@ internal class PasskeyRegistrationInteractor(
         storedRelyingPartyId: String,
         storedCredentialId: String,
         privateKey: PrivateKey,
+        credWithUv: ByteArray,
     ): SecretJsonModel {
         val pkcs8PrivateKey = privateKey.encoded
-        val credWithUv = passkeyKeyMaterialGenerator.generateHmacSeed()
         val credWithoutUv = passkeyKeyMaterialGenerator.generateHmacSeed()
         return try {
             SecretJsonModel(
@@ -246,7 +316,6 @@ internal class PasskeyRegistrationInteractor(
             )
         } finally {
             pkcs8PrivateKey.erase()
-            credWithUv.erase()
             credWithoutUv.erase()
         }
     }

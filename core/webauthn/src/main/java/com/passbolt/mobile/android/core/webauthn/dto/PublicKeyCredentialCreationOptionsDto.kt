@@ -32,4 +32,5 @@ internal data class PublicKeyCredentialCreationOptionsDto(
     val challenge: String,
     val pubKeyCredParams: List<PublicKeyCredentialParametersDto>? = null,
     val excludeCredentials: List<PublicKeyCredentialDescriptorDto>? = null,
+    val extensions: AuthenticationExtensionsClientInputsDto? = null,
 )

@@ -32,4 +32,6 @@ internal enum class PasskeyFailure : CredentialManagerFailure {
     SECRET_FETCH_FAILURE,
     SECRET_DECRYPTION_FAILURE,
     SECRET_VALIDATION_FAILURE,
+    PRF_REQUEST_NOT_SUPPORTED,
+    PRF_REQUEST_INVALID,
 }

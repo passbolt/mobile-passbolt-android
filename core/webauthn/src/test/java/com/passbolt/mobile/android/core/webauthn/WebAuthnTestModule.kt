@@ -49,6 +49,7 @@ val webAuthnTestModule =
         }
         single(named(WEBAUTHN_P256)) { P256.parameterSpec() }
         single { RequestJsonReader(json = get(named(WEBAUTHN_JSON))) }
+        single { PasskeyPrfRequestParser(json = get(named(WEBAUTHN_JSON))) }
         singleOf(::PasskeyCreationOptionsParser)
         singleOf(::PasskeyRequestOptionsParser)
         singleOf(::PasskeyMatchCriteriaParser)
@@ -63,4 +64,5 @@ val webAuthnTestModule =
         singleOf(::AssertionResponseBuilder)
         single { PasskeyKeyMaterialGenerator(secureRandom = SecureRandom()) }
         singleOf(::PasskeySecretValidator)
+        singleOf(::PasskeyPrfEvaluator)
     }

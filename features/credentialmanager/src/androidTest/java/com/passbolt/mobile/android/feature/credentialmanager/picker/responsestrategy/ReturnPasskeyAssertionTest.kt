@@ -38,6 +38,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -65,6 +67,16 @@ class ReturnPasskeyAssertionTest {
     @Test
     fun aRefusedRelyingPartyIsANotAllowedDomError() {
         assertReturnedException(RELYING_PARTY_NOT_ALLOWED, "$DOM_EXCEPTION_TYPE/$NOT_ALLOWED_ERROR_TYPE")
+    }
+
+    @Test
+    fun anUnsupportedPrfRequestIsANotSupportedDomError() {
+        assertReturnedException(PRF_REQUEST_NOT_SUPPORTED, "$DOM_EXCEPTION_TYPE/$NOT_SUPPORTED_ERROR_TYPE")
+    }
+
+    @Test
+    fun anInvalidPrfRequestIsASyntaxDomError() {
+        assertReturnedException(PRF_REQUEST_INVALID, "$DOM_EXCEPTION_TYPE/$SYNTAX_ERROR_TYPE")
     }
 
     @Test
@@ -112,5 +124,7 @@ class ReturnPasskeyAssertionTest {
         private const val AUTHENTICATION_RESPONSE_JSON_KEY = "androidx.credentials.BUNDLE_KEY_AUTHENTICATION_RESPONSE_JSON"
         private const val DOM_EXCEPTION_TYPE = "androidx.credentials.TYPE_GET_PUBLIC_KEY_CREDENTIAL_DOM_EXCEPTION"
         private const val NOT_ALLOWED_ERROR_TYPE = "androidx.credentials.TYPE_NOT_ALLOWED_ERROR"
+        private const val NOT_SUPPORTED_ERROR_TYPE = "androidx.credentials.TYPE_NOT_SUPPORTED_ERROR"
+        private const val SYNTAX_ERROR_TYPE = "androidx.credentials.TYPE_SYNTAX_ERROR"
     }
 }

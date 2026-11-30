@@ -27,4 +27,6 @@ data class PasskeyRequestOptions(
     val rpId: String,
     val challenge: String,
     val allowedCredentialIds: List<String>,
+    val prf: PasskeyPrfRequest,
+    val hasPrfAlreadyHashed: Boolean,
 )

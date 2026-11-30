@@ -30,6 +30,7 @@ import com.passbolt.mobile.android.core.webauthn.dto.PublicKeyCredentialCreation
 
 class PasskeyCreationOptionsParser(
     private val requestJsonReader: RequestJsonReader,
+    private val passkeyPrfRequestParser: PasskeyPrfRequestParser,
 ) {
     fun parse(
         requestJson: String,
@@ -55,6 +56,8 @@ class PasskeyCreationOptionsParser(
                         options.excludeCredentials.orEmpty().map {
                             boundedBase64UrlOrNull(it.id, CREDENTIAL_ID_MAX_BYTES) ?: return@parse Malformed
                         },
+                    prf = passkeyPrfRequestParser.forRegistration(options.extensions),
+                    hasPrfAlreadyHashed = passkeyPrfRequestParser.hasAlreadyHashedMember(options.extensions),
                 ),
             )
         }

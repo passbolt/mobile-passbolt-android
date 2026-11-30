@@ -30,4 +30,5 @@ internal data class PublicKeyCredentialRequestOptionsDto(
     val rpId: String? = null,
     val challenge: String,
     val allowCredentials: List<PublicKeyCredentialDescriptorDto>? = null,
+    val extensions: AuthenticationExtensionsClientInputsDto? = null,
 )

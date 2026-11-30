@@ -31,6 +31,8 @@ import com.passbolt.mobile.android.core.webauthn.PassboltAaguid
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
 import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteria
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfValues
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretEncoder
 import com.passbolt.mobile.android.core.webauthn.RegistrationResponseBuilder
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
@@ -64,6 +66,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
@@ -86,6 +90,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
@@ -121,7 +126,9 @@ class PasskeyRegistrationInteractorTest : KoinTest {
     private val credWithoutUv = ByteArray(32) { (it + 101).toByte() }
     private val credWithoutUvBase64Url = credWithoutUv.toBase64Url()
 
-    private val interactor by lazy {
+    private val interactor by lazy { interactor(get<PasskeyPrfEvaluator>()) }
+
+    private fun interactor(passkeyPrfEvaluator: PasskeyPrfEvaluator) =
         PasskeyRegistrationInteractor(
             passkeyCreationOptionsParser = get<PasskeyCreationOptionsParser>(),
             callerVerifier = callerVerifier,
@@ -132,8 +139,8 @@ class PasskeyRegistrationInteractorTest : KoinTest {
             passkeySecretEncoder = get<PasskeySecretEncoder>(),
             resourceCreateActionsInteractor = resourceCreateActionsInteractor,
             registrationResponseBuilder = get<RegistrationResponseBuilder>(),
+            passkeyPrfEvaluator = passkeyPrfEvaluator,
         )
-    }
 
     @Before
     fun setUp() {
@@ -423,7 +430,145 @@ class PasskeyRegistrationInteractorTest : KoinTest {
         }
 
     @Test
-    fun `the pkcs8 bytes and both seeds are wiped right after the secret is encoded`() =
+    fun `a request that asks for prf without inputs is answered with enabled true after the credProps result`() =
+        runTest {
+            val registration = interactor.register(creationRequest(extensions = prfExtension(first = null)), BROWSER) as Registered
+
+            assertThat(extensionResults(registration).toString()).isEqualTo("""{"credProps":{"rk":true},"prf":{"enabled":true}}""")
+        }
+
+    @Test
+    fun `a prf input is answered with the output of the seed stored with user verification`() =
+        runTest {
+            val registration = interactor.register(creationRequest(extensions = prfExtension()), BROWSER) as Registered
+
+            assertThat(extensionResults(registration)["prf"].asJsonObject.toString())
+                .isEqualTo("""{"enabled":true,"results":{"first":"$PRF_OUTPUT"}}""")
+            assertThat(createdSecretMembers()["hmac_credentials"].asJsonObject["cred_with_uv"].asString).isEqualTo(credWithUvBase64Url)
+        }
+
+    @Test
+    fun `two prf inputs are answered with two outputs`() =
+        runTest {
+            val request = creationRequest(extensions = prfExtension(second = SECOND_PRF_INPUT))
+
+            val registration = interactor.register(request, BROWSER) as Registered
+
+            assertThat(extensionResults(registration)["prf"].asJsonObject.toString())
+                .isEqualTo("""{"enabled":true,"results":{"first":"$PRF_OUTPUT","second":"$SECOND_PRF_OUTPUT"}}""")
+        }
+
+    @Test
+    fun `a request without the prf extension gets no prf result and nothing is evaluated`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+
+            val registration = interactor(evaluator).register(creationRequest(), BROWSER) as Registered
+
+            assertThat(extensionResults(registration).toString()).isEqualTo("""{"credProps":{"rk":true}}""")
+            verifyNoInteractions(evaluator)
+        }
+
+    @Test
+    fun `a prf output is never computed when the resource cannot be saved`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+
+            (creationFailures() + CannotCreateWithCurrentConfig).forEach { failure ->
+                wheneverBlocking { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
+                    .thenReturn(flowOf(failure))
+
+                assertThat(interactor(evaluator).register(creationRequest(extensions = prfExtension()), BROWSER))
+                    .isNotInstanceOf(Registered::class.java)
+            }
+            verifyNoInteractions(evaluator)
+        }
+
+    @Test
+    fun `the prf output is computed only after the resource was saved`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>()))
+                .thenReturn(PasskeyPrfValues(ByteArray(32) { 5 }, null))
+
+            interactor(evaluator).register(creationRequest(extensions = prfExtension()), BROWSER)
+
+            inOrder(resourceCreateActionsInteractor, evaluator) {
+                verify(resourceCreateActionsInteractor).createGenericResource(any(), anyOrNull(), any(), any())
+                verify(evaluator).evaluate(any<ByteArray>(), any<PasskeyPrfValues>())
+            }
+        }
+
+    @Test
+    fun `an evaluation that throws still returns the saved passkey, as prf enabled without results`() =
+        runTest {
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>()))
+                .thenThrow(IllegalArgumentException("PRF seed must be 32 bytes"))
+
+            val registration = interactor(evaluator).register(creationRequest(extensions = prfExtension()), BROWSER) as Registered
+
+            assertThat(extensionResults(registration)["prf"].asJsonObject.toString()).isEqualTo("""{"enabled":true}""")
+            assertThat(credWithUv).isEqualTo(ByteArray(credWithUv.size))
+        }
+
+    @Test
+    fun `the prf results are wiped once the response is built`() =
+        runTest {
+            val results = PasskeyPrfValues(ByteArray(32) { 5 }, ByteArray(32) { 6 })
+            val evaluator = mock<PasskeyPrfEvaluator>()
+            whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>())).thenReturn(results)
+
+            val registration = interactor(evaluator).register(creationRequest(extensions = prfExtension()), BROWSER) as Registered
+
+            val returned = extensionResults(registration)["prf"].asJsonObject["results"].asJsonObject
+            assertThat(returned["first"].asString).isEqualTo(ByteArray(32) { 5 }.toBase64Url())
+            assertThat(returned["second"].asString).isEqualTo(ByteArray(32) { 6 }.toBase64Url())
+            assertThat(results.first).isEqualTo(ByteArray(32))
+            assertThat(results.second).isEqualTo(ByteArray(32))
+        }
+
+    @Test
+    fun `evalByCredential in a creation request is refused as not supported before anything is generated`() =
+        runTest {
+            val extensions = JsonParser.parseString("""{"prf":{"evalByCredential":{}}}""").asJsonObject
+
+            assertThat(interactor.register(creationRequest(extensions = extensions), BROWSER))
+                .isEqualTo(Refused(PRF_REQUEST_NOT_SUPPORTED))
+
+            verifyNoInteractions(
+                passkeyCandidatesProvider,
+                resourceAccessInteractor,
+                passkeyKeyMaterialGenerator,
+                resourceCreateActionsInteractor,
+            )
+        }
+
+    @Test
+    fun `a prf input that cannot be read is refused as invalid before anything is generated`() =
+        runTest {
+            assertThat(interactor.register(creationRequest(extensions = prfExtension(first = "***")), BROWSER))
+                .isEqualTo(Refused(PRF_REQUEST_INVALID))
+
+            verifyNoInteractions(
+                passkeyCandidatesProvider,
+                resourceAccessInteractor,
+                passkeyKeyMaterialGenerator,
+                resourceCreateActionsInteractor,
+            )
+        }
+
+    @Test
+    fun `a caller refused for the relying party is refused as not allowed even with an invalid prf input`() =
+        runTest {
+            wheneverBlocking { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
+
+            assertThat(interactor.register(creationRequest(extensions = prfExtension(first = "***")), NATIVE_APP))
+                .isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
+        }
+
+    @Test
+    fun `the pkcs8 bytes and both seeds are wiped by the end of the registration`() =
         runTest {
             interactor.register(creationRequest(), BROWSER)
 
@@ -488,6 +633,7 @@ class PasskeyRegistrationInteractorTest : KoinTest {
         userDisplayName: String? = USER_DISPLAY_NAME,
         algorithms: List<Int> = listOf(ES256),
         excludedCredentialIds: List<String> = emptyList(),
+        extensions: JsonObject? = null,
     ): String =
         JsonObject()
             .apply {
@@ -509,7 +655,32 @@ class PasskeyRegistrationInteractorTest : KoinTest {
                 addProperty("challenge", CHALLENGE_PADDED)
                 add("pubKeyCredParams", JsonArray().apply { algorithms.forEach { add(publicKeyEntry("alg", it)) } })
                 add("excludeCredentials", JsonArray().apply { excludedCredentialIds.forEach { add(publicKeyEntry("id", it)) } })
+                extensions?.let { add("extensions", it) }
             }.toString()
+
+    private fun prfExtension(
+        first: String? = PRF_INPUT,
+        second: String? = null,
+    ): JsonObject =
+        JsonObject().apply {
+            add(
+                "prf",
+                JsonObject().apply {
+                    first?.let {
+                        add(
+                            "eval",
+                            JsonObject().apply {
+                                addProperty("first", first)
+                                second?.let { addProperty("second", second) }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+
+    private fun extensionResults(registration: Registered): JsonObject =
+        JsonParser.parseString(registration.responseJson).asJsonObject["clientExtensionResults"].asJsonObject
 
     private fun publicKeyEntry(
         key: String,
@@ -554,6 +725,10 @@ class PasskeyRegistrationInteractorTest : KoinTest {
         private const val RS256 = -257
         private const val REGISTRATION_FLAGS: Byte = 0x5D
         private const val SEED_BASE64URL_LENGTH = 43
+        private const val PRF_INPUT = "cHJmLWlucHV0"
+        private const val SECOND_PRF_INPUT = "cHJmLWlucHV0LTI"
+        private const val PRF_OUTPUT = "0SSGBNYRD46T-VvxflWuVJVwJRrrvKJXtTIZIZ-PEPU"
+        private const val SECOND_PRF_OUTPUT = "oUnESncFpTLRcgS8KZCMcwQ8fxkREzHDIWe8PB1-CDQ"
         private const val FINGERPRINT =
             "14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5"
         private val CREDENTIAL_ID = ByteArray(32) { it.toByte() }

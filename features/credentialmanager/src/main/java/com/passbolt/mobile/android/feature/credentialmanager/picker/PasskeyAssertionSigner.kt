@@ -29,6 +29,13 @@ import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
 import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteria
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfOutput
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotRequested
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.NotSupported
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfRequest.Requested
+import com.passbolt.mobile.android.core.webauthn.PasskeyPrfValues
 import com.passbolt.mobile.android.core.webauthn.PasskeyRequestOptions
 import com.passbolt.mobile.android.core.webauthn.PasskeyRequestOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Invalid
@@ -36,6 +43,7 @@ import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Valid
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidator
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import com.passbolt.mobile.android.core.webauthn.decodeBase64Url
+import com.passbolt.mobile.android.core.webauthn.toBase64Url
 import com.passbolt.mobile.android.domain.resources.actions.SecretPropertiesActionsInteractorFactory
 import com.passbolt.mobile.android.domain.resources.actions.SecretPropertyActionResult.DecryptionFailure
 import com.passbolt.mobile.android.domain.resources.actions.SecretPropertyActionResult.FetchFailure
@@ -50,6 +58,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAsser
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.NoLongerMatching
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
@@ -66,6 +76,7 @@ internal class PasskeyAssertionSigner(
     private val secretPropertiesActionsInteractorFactory: SecretPropertiesActionsInteractorFactory,
     private val passkeySecretValidator: PasskeySecretValidator,
     private val assertionResponseBuilder: AssertionResponseBuilder,
+    private val passkeyPrfEvaluator: PasskeyPrfEvaluator,
 ) {
     suspend fun sign(
         resourceId: String,
@@ -74,7 +85,10 @@ internal class PasskeyAssertionSigner(
         callerIdentity: CallerIdentity,
     ): PasskeyAssertion =
         when (val parsed = passkeyRequestOptionsParser.parse(requestJson, callerIdentity.caller)) {
-            is Parsed -> sign(resourceId, parsed.options, suppliedClientDataHash, callerIdentity)
+            is Parsed -> {
+                logPrfRequest(parsed.options)
+                sign(resourceId, parsed.options, suppliedClientDataHash, callerIdentity)
+            }
             RelyingPartyIdMissing -> {
                 Timber.w("[CredMan] Assertion refused: the get request names no relying party id")
                 Refused(RELYING_PARTY_NOT_ALLOWED)
@@ -92,9 +106,9 @@ internal class PasskeyAssertionSigner(
         callerIdentity: CallerIdentity,
     ): PasskeyAssertion {
         val candidate = matchingPasskey(resourceId, options) ?: return NoLongerMatching
-        if (!callerVerifier.isAllowed(options.rpId, callerIdentity)) {
-            Timber.w("[CredMan] Assertion refused: the caller may not use passkeys for the relying party")
-            return Refused(RELYING_PARTY_NOT_ALLOWED)
+        val refusal = callerRefusal(options.rpId, callerIdentity) ?: prfRequestRefusal(options.prf)
+        if (refusal != null) {
+            return Refused(refusal)
         }
         return when (val secret = decryptedSecret(candidate.resource)) {
             is DecryptedSecret.Unavailable -> Refused(secret.failure)
@@ -102,6 +116,47 @@ internal class PasskeyAssertionSigner(
                 validateAndSign(candidate, options, secret.json, suppliedClientDataHash, callerIdentity.caller)
         }
     }
+
+    private fun logPrfRequest(options: PasskeyRequestOptions) {
+        when (val prf = options.prf) {
+            NotRequested -> Timber.d("[CredMan] The get request does not ask for PRF")
+            is Requested ->
+                Timber.d(
+                    "[CredMan] The get request asks for PRF (common input: %b, per-credential inputs: %d)",
+                    prf.eval != null,
+                    prf.evalByCredential.size,
+                )
+            NotSupported, PasskeyPrfRequest.Invalid ->
+                Timber.d("[CredMan] The get request asks for PRF with an input that will be refused")
+        }
+        if (options.hasPrfAlreadyHashed) {
+            Timber.w("[CredMan] The get request carries prfAlreadyHashed, it is ignored and the input is hashed")
+        }
+    }
+
+    private suspend fun callerRefusal(
+        rpId: String,
+        callerIdentity: CallerIdentity,
+    ): PasskeyFailure? =
+        if (callerVerifier.isAllowed(rpId, callerIdentity)) {
+            null
+        } else {
+            Timber.w("[CredMan] Assertion refused: the caller may not use passkeys for the relying party")
+            RELYING_PARTY_NOT_ALLOWED
+        }
+
+    private fun prfRequestRefusal(request: PasskeyPrfRequest): PasskeyFailure? =
+        when (request) {
+            NotRequested, is Requested -> null
+            NotSupported -> {
+                Timber.w("[CredMan] Assertion refused: the PRF input of the get request is not supported")
+                PRF_REQUEST_NOT_SUPPORTED
+            }
+            PasskeyPrfRequest.Invalid -> {
+                Timber.w("[CredMan] Assertion refused: the PRF input of the get request is not valid")
+                PRF_REQUEST_INVALID
+            }
+        }
 
     private suspend fun matchingPasskey(
         resourceId: String,
@@ -161,7 +216,12 @@ internal class PasskeyAssertionSigner(
                 Timber.e("[CredMan] Assertion refused: the passkey secret failed validation, %s", validation.reason)
                 Refused(SECRET_VALIDATION_FAILURE)
             }
-            is Valid -> signWith(validation, candidate, options, suppliedClientDataHash, caller)
+            is Valid -> {
+                if (candidate.resource.metadataJsonModel.prfSupport == true && validation.credWithUv == null) {
+                    Timber.w("[CredMan] The passkey is marked as supporting PRF but its secret has no PRF secrets")
+                }
+                signWith(validation, candidate, options, suppliedClientDataHash, caller)
+            }
         }
     }
 
@@ -173,20 +233,85 @@ internal class PasskeyAssertionSigner(
         caller: WebAuthnCaller,
     ): PasskeyAssertion =
         try {
-            val responseJson =
-                assertionResponseBuilder.build(
-                    options = options,
-                    caller = caller,
-                    credentialId = decodeBase64Url(candidate.credentialId),
-                    userHandle = decodeBase64Url(candidate.userHandle),
-                    privateKey = validation.privateKey,
-                    suppliedClientDataHash = suppliedClientDataHash,
-                )
-            Timber.d("[CredMan] Assertion signed, returning the response")
-            Signed(responseJson)
+            val credentialId = decodeBase64Url(candidate.credentialId)
+            when (val prf = prfAnswer(options.prf, credentialId, validation.credWithUv)) {
+                PrfAnswer.Failed -> Refused(SECRET_VALIDATION_FAILURE)
+                is PrfAnswer.Ready ->
+                    try {
+                        val responseJson =
+                            assertionResponseBuilder.build(
+                                options = options,
+                                caller = caller,
+                                credentialId = credentialId,
+                                userHandle = decodeBase64Url(candidate.userHandle),
+                                privateKey = validation.privateKey,
+                                suppliedClientDataHash = suppliedClientDataHash,
+                                prf = prf.output,
+                            )
+                        Timber.d("[CredMan] Assertion signed, returning the response")
+                        Signed(responseJson)
+                    } finally {
+                        prf.output?.results?.erase()
+                    }
+            }
         } finally {
             validation.credWithUv?.erase()
         }
+
+    private fun prfAnswer(
+        request: PasskeyPrfRequest,
+        credentialId: ByteArray,
+        credWithUv: ByteArray?,
+    ): PrfAnswer =
+        when (request) {
+            is Requested -> requestedPrfAnswer(request, credentialId.toBase64Url(), credWithUv)
+            NotRequested, NotSupported, PasskeyPrfRequest.Invalid -> PrfAnswer.Ready(output = null)
+        }
+
+    private fun requestedPrfAnswer(
+        request: Requested,
+        credentialId: String,
+        credWithUv: ByteArray?,
+    ): PrfAnswer {
+        val values = request.valuesFor(credentialId)
+        return when {
+            credWithUv == null -> {
+                Timber.d("[CredMan] PRF requested, the passkey has no PRF secrets")
+                PrfAnswer.Ready(PasskeyPrfOutput(enabled = false))
+            }
+            values == null -> {
+                Timber.d("[CredMan] PRF requested, no input was given for this passkey")
+                PrfAnswer.Ready(PasskeyPrfOutput())
+            }
+            else -> evaluatedPrfAnswer(credWithUv, values, isPerCredentialInput = credentialId in request.evalByCredential)
+        }
+    }
+
+    private fun evaluatedPrfAnswer(
+        credWithUv: ByteArray,
+        values: PasskeyPrfValues,
+        isPerCredentialInput: Boolean,
+    ): PrfAnswer =
+        try {
+            val results = passkeyPrfEvaluator.evaluate(credWithUv, values)
+            Timber.d(
+                "[CredMan] PRF requested, output computed (per-credential input: %b, second input: %b)",
+                isPerCredentialInput,
+                values.second != null,
+            )
+            PrfAnswer.Ready(PasskeyPrfOutput(results = results))
+        } catch (exception: IllegalArgumentException) {
+            Timber.e(exception, "[CredMan] Assertion refused: the PRF output could not be computed")
+            PrfAnswer.Failed
+        }
+
+    private sealed interface PrfAnswer {
+        class Ready(
+            val output: PasskeyPrfOutput?,
+        ) : PrfAnswer
+
+        data object Failed : PrfAnswer
+    }
 
     private sealed interface DecryptedSecret {
         class Available(
