@@ -10,6 +10,8 @@ import com.passbolt.mobile.android.core.passphrasememorycache.usePassphraseCopy
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
 import com.passbolt.mobile.android.domain.privatekey.PrivateKeyRepository
 import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourcePermissionsUseCase
+import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
+import com.passbolt.mobile.android.domain.secrets.parser.SecretTypeMarkerValidator
 import com.passbolt.mobile.android.domain.secrets.usecase.decrypt.SecretInteractor
 import com.passbolt.mobile.android.domain.share.model.ShareRecipient
 import com.passbolt.mobile.android.domain.users.usecase.GetLocalUserUseCase
@@ -18,6 +20,7 @@ import com.passbolt.mobile.android.gopenpgp.exception.OpenPgpResult
 import com.passbolt.mobile.android.mappers.SharePermissionsModelMapper
 import com.passbolt.mobile.android.ui.EncryptedSecretOrError
 import com.passbolt.mobile.android.ui.PermissionModelUi
+import com.passbolt.mobile.android.ui.contentType
 import timber.log.Timber
 
 /**
@@ -53,6 +56,8 @@ class ResourceShareInteractor(
     private val openPgp: OpenPgp,
     private val passphraseMemoryCache: PassphraseMemoryCache,
     private val sharePermissionsModelMapper: SharePermissionsModelMapper,
+    private val getLocalResourceUseCase: GetLocalResourceUseCase,
+    private val secretTypeMarkerValidator: SecretTypeMarkerValidator,
 ) {
     suspend fun simulateAndShareResource(
         resourceId: String,
@@ -135,6 +140,10 @@ class ResourceShareInteractor(
             }
             is SecretInteractor.Output.Success -> {
                 Timber.d("Secret fetched")
+                if (!isSecretOfResourceType(resourceId, secretOutput.decryptedSecret)) {
+                    Timber.e("Share refused: the secret does not belong to the resource type")
+                    return Output.SecretDecryptFailure("The secret could not be read")
+                }
                 passphraseMemoryCache.usePassphraseCopy(
                     onPassphraseNotPresent = {
                         Timber.d("Passphrase not in cache")
@@ -181,6 +190,14 @@ class ResourceShareInteractor(
                 }
             }
         }
+    }
+
+    private suspend fun isSecretOfResourceType(
+        resourceId: String,
+        decryptedSecret: String,
+    ): Boolean {
+        val resource = getLocalResourceUseCase.execute(GetLocalResourceUseCase.Input(resourceId)).resource
+        return secretTypeMarkerValidator.isSecretOfResourceType(resource.contentType(), decryptedSecret)
     }
 
     private suspend fun prepareEncryptedSecretsData(

@@ -29,6 +29,8 @@ import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCa
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
 import com.passbolt.mobile.android.domain.privatekey.PrivateKeyRepository
 import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourcePermissionsUseCase
+import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
+import com.passbolt.mobile.android.domain.secrets.parser.SecretTypeMarkerValidator
 import com.passbolt.mobile.android.domain.secrets.usecase.decrypt.SecretInteractor
 import com.passbolt.mobile.android.domain.share.model.ShareChanges
 import com.passbolt.mobile.android.domain.share.model.ShareRecipient
@@ -65,6 +67,8 @@ class ResourceShareInteractorConfirmedRecipientsTest {
             openPgp = mock<OpenPgp>(),
             passphraseMemoryCache = mock<PassphraseMemoryCache>(),
             sharePermissionsModelMapper = sharePermissionsModelMapper,
+            getLocalResourceUseCase = mock<GetLocalResourceUseCase>(),
+            secretTypeMarkerValidator = SecretTypeMarkerValidator(),
         )
 
     @Before
