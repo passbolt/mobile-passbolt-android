@@ -246,4 +246,6 @@ object SupportedContentTypes {
             V5PinCodeStandalone,
             V5Passkey,
         )
+
+    val resourcesSlugsWithDefaultExpiryOnCreate = resourcesSlugsSupportingExpiry - V5Passkey
 }

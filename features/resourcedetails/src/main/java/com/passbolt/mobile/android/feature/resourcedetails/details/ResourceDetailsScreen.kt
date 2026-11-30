@@ -411,6 +411,7 @@ private fun ResourceDetailsContent(
                 relyingPartyId = resource.metadataJsonModel.rpId.orEmpty(),
                 username = resource.metadataJsonModel.username.orEmpty(),
                 mainUri = state.metadataData.mainUri,
+                supportsPrf = resource.metadataJsonModel.prfSupport == true,
                 modified = resource.modified,
                 onIntent = onIntent,
                 modifier = Modifier.padding(top = 16.dp),

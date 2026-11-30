@@ -1117,6 +1117,9 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH - 1)}\""),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH + 1)}\""),
                 passkeyMetadata(userHandle = "\"dXNlci1oYW5kbGU=\""),
+                passkeyMetadata(prfSupport = "\"true\""),
+                passkeyMetadata(prfSupport = "1"),
+                passkeyMetadata(prfSupport = "null"),
             )
 
         val results =
@@ -1188,6 +1191,8 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH)}\""),
                 passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH)}\""),
                 passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH)}\""),
+                passkeyMetadata(prfSupport = "true"),
+                passkeyMetadata(prfSupport = "false"),
             )
 
         val results =
@@ -1205,6 +1210,7 @@ class ResourceListDeserializerTest : KoinTest {
         assertThat(results.flatten().map { it.id }).isEqualTo(List(validMetadata.size) { validResources[0].id })
     }
 
+    @Suppress("LongParameterList")
     private fun passkeyMetadata(
         name: String? = "\"example.com\"",
         username: String? = "\"ada@example.com\"",
@@ -1213,6 +1219,7 @@ class ResourceListDeserializerTest : KoinTest {
         credentialId: String? = "\"Y3JlZGVudGlhbC1pZC0wMQ\"",
         userHandle: String? = "\"dXNlci1oYW5kbGU\"",
         objectType: String? = null,
+        prfSupport: String? = null,
     ): String =
         listOfNotNull(
             objectType?.let { """"object_type": $it""" },
@@ -1222,6 +1229,7 @@ class ResourceListDeserializerTest : KoinTest {
             rpId?.let { """"rp_id": $it""" },
             credentialId?.let { """"credential_id": $it""" },
             userHandle?.let { """"user_handle": $it""" },
+            prfSupport?.let { """"prf_support": $it""" },
         ).joinToString(", ", "{", "}")
 
     private companion object {

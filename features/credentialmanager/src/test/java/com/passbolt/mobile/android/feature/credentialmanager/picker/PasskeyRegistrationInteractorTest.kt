@@ -140,7 +140,7 @@ class PasskeyRegistrationInteractorTest : KoinTest {
         wheneverBlocking { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
         whenever(ownServerMatcher.matches(any())).thenReturn(false)
         wheneverBlocking { passkeyCandidatesProvider.passkeysMatching(any()) }.thenReturn(emptyList())
-        wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(true)
+        wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
         whenever(passkeyKeyMaterialGenerator.generateKeyPair())
             .thenReturn(KeyPair(keyPair.public, RecordingPrivateKey(pkcs8PrivateKey)))
         whenever(passkeyKeyMaterialGenerator.generateCredentialId()).thenReturn(CREDENTIAL_ID.copyOf())
@@ -266,7 +266,7 @@ class PasskeyRegistrationInteractorTest : KoinTest {
     @Test
     fun `creation not allowed at the root is a save failure before any key material is generated`() =
         runTest {
-            wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(false)
+            wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(false)
 
             assertThat(interactor.register(creationRequest(), BROWSER)).isEqualTo(Refused(PASSKEY_SAVE_FAILED))
 
@@ -305,8 +305,9 @@ class PasskeyRegistrationInteractorTest : KoinTest {
             assertThat(metadata.rpId).isEqualTo(RP_ID)
             assertThat(metadata.credentialId).isEqualTo(CREDENTIAL_ID_BASE64URL)
             assertThat(metadata.userHandle).isEqualTo(USER_HANDLE)
+            assertThat(metadata.prfSupport).isTrue()
             assertThat(JsonParser.parseString(requireNotNull(metadata.json)).asJsonObject.keySet())
-                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle")
+                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle", "prf_support")
         }
 
     @Test
@@ -367,7 +368,15 @@ class PasskeyRegistrationInteractorTest : KoinTest {
             assertThat(metadata.name).isEqualTo(RP_ID)
             assertThat(metadata.username).isEmpty()
             assertThat(JsonParser.parseString(requireNotNull(metadata.json)).asJsonObject.keySet())
-                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle")
+                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle", "prf_support")
+        }
+
+    @Test
+    fun `a blank relying party name stores the relying party id as name`() =
+        runTest {
+            interactor.register(creationRequest(rpName = "   "), BROWSER)
+
+            assertThat(createdMetadata().name).isEqualTo(RP_ID)
         }
 
     @Test

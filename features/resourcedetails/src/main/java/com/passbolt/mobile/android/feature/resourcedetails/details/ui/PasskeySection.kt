@@ -47,6 +47,7 @@ internal fun PasskeySection(
     relyingPartyId: String,
     username: String,
     mainUri: String,
+    supportsPrf: Boolean,
     modified: ZonedDateTime,
     onIntent: (ResourceDetailsIntent) -> Unit,
     modifier: Modifier = Modifier,
@@ -81,6 +82,18 @@ internal fun PasskeySection(
                 )
             }
             ItemWithHeader(
+                headerText = stringResource(R.string.resource_details_passkey_prf),
+                value =
+                    stringResource(
+                        if (supportsPrf) {
+                            R.string.resource_details_passkey_prf_supported
+                        } else {
+                            R.string.resource_details_passkey_prf_not_supported
+                        },
+                    ),
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            ItemWithHeader(
                 headerText = stringResource(R.string.resource_details_passkey_modified),
                 value = modified.toRelativeTimeText(),
                 modifier = Modifier.padding(top = 16.dp),
@@ -97,6 +110,7 @@ private fun PasskeySectionPreview() {
             relyingPartyId = "passbolt.local",
             username = "john@passbolt.com",
             mainUri = "https://passbolt.local",
+            supportsPrf = true,
             modified = ZonedDateTime.now().minusDays(2),
             onIntent = {},
         )
@@ -111,6 +125,7 @@ private fun PasskeySectionNoUsernamePreview() {
             relyingPartyId = "passbolt.local",
             username = "",
             mainUri = "",
+            supportsPrf = false,
             modified = ZonedDateTime.now().minusDays(2),
             onIntent = {},
         )
