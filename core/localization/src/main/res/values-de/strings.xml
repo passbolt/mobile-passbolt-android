@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Das Konto existiert nicht</string>
     <string name="dialog_account_does_not_exist_subtitle">Das Konto wurde gelöscht</string>
     <string name="dialog_account_does_not_exist_connect_account">Mit einem bestehenden Konto verbinden</string>
-    <string name="dialog_mfa_mfa">Multi-Faktor-Authentifizierung</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Duo Multi-Faktor-Authentifizierung</string>
     <string name="dialog_mfa_scan_youbikey">Scannen Sie Ihren YubiKey</string>

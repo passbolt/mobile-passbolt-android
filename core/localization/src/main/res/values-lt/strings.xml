@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Paskyra neegzistuoja</string>
     <string name="dialog_account_does_not_exist_subtitle">Paskyra buvo ištrinta arba sustabdyta.</string>
     <string name="dialog_account_does_not_exist_connect_account">Prisijunkite prie esamos paskyros</string>
-    <string name="dialog_mfa_mfa">Kelių Veiksnių Autentifikavimas</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey vienkartinis slaptažodis</string>
     <string name="dialog_mfa_duo">„Duo“ kelių veiksnių autentifikavimas</string>
     <string name="dialog_mfa_scan_youbikey">Nuskaitykite YubiKey</string>

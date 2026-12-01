@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Het account bestaat niet</string>
     <string name="dialog_account_does_not_exist_subtitle">Het account is verwijderd of opgeschort.</string>
     <string name="dialog_account_does_not_exist_connect_account">Verbind met een bestaand account</string>
-    <string name="dialog_mfa_mfa">Multi-factor Authenticatie</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Duo Multi-factor Authenticatie</string>
     <string name="dialog_mfa_scan_youbikey">Scan je YubiKey</string>

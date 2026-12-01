@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Račun ne obstaja</string>
     <string name="dialog_account_does_not_exist_subtitle">Račun je bil izbrisan ali suspendiran.</string>
     <string name="dialog_account_does_not_exist_connect_account">Povežite se z obstoječim računom</string>
-    <string name="dialog_mfa_mfa">Večfaktorska avtentikacija</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Večfaktorska avtentikacija Duo</string>
     <string name="dialog_mfa_scan_youbikey">Skenirajte svoj YubiKey</string>
