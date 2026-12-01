@@ -30,6 +30,8 @@ import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
 import com.passbolt.mobile.android.core.webauthn.decodeBase64Url
 import com.passbolt.mobile.android.core.webauthn.sha256
 import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.CannotCreateWithCurrentConfig
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyDeleted
+import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyModified
 import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
@@ -38,15 +40,20 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.DeletedMetadataKey
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MetadataKeyToTrust
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -177,7 +184,7 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         }
 
     @Test
-    fun `every creation outcome but success and a withdrawn type is a save failure with no response`() =
+    fun `every failed creation outcome is a save failure with no response`() =
         runTest {
             creationFailures().forEach { failure ->
                 whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
@@ -185,6 +192,26 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
 
                 assertThat(interactor.register(creationRequest(), BROWSER)).isEqualTo(Refused(PASSKEY_SAVE_FAILED))
             }
+        }
+
+    @Test
+    fun `a changed metadata key is reported with the key to trust and no response`() =
+        runTest {
+            val keyToTrust = mock<NewMetadataKeyToTrustModel>()
+            whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
+                .thenReturn(flowOf(MetadataKeyModified(keyToTrust)))
+
+            assertThat(interactor.register(creationRequest(), BROWSER)).isEqualTo(MetadataKeyToTrust(keyToTrust))
+        }
+
+    @Test
+    fun `a deleted trusted metadata key is reported with the deleted key and no response`() =
+        runTest {
+            val deletedKey = TrustedKeyDeletedModel(keyFingerprint = "fingerprint", signedUsername = "ada@passbolt.com", signedName = "Ada")
+            whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
+                .thenReturn(flowOf(MetadataKeyDeleted(deletedKey)))
+
+            assertThat(interactor.register(creationRequest(), BROWSER)).isEqualTo(DeletedMetadataKey(deletedKey))
         }
 
     @Test

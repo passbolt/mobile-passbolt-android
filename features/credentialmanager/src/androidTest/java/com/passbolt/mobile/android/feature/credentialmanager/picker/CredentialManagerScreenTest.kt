@@ -106,6 +106,7 @@ class CredentialManagerScreenTest {
             CredentialManagerScreen(
                 state = CredentialManagerState(showProgress = showProgress),
                 requestKind = requestKind,
+                onIntent = {},
             )
         }
     }

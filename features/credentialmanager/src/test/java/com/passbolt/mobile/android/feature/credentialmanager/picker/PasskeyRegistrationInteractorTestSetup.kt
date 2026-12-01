@@ -180,6 +180,10 @@ internal abstract class PasskeyRegistrationInteractorTestSetup : KoinTest {
             SimulateShareFailure("simulate"),
             PermissionsDrifted,
             MetadataKeyVerificationFailure,
+        )
+
+    protected fun metadataKeyReviews(): List<ResourceCreateActionResult> =
+        listOf(
             MetadataKeyModified(mock()),
             MetadataKeyDeleted(mock()),
         )

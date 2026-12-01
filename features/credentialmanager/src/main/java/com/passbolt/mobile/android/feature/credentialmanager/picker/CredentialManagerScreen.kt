@@ -46,14 +46,19 @@ import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRe
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_CREATION
 import com.passbolt.mobile.android.feature.credentialmanager.CredentialManagerRequestKind.PASSWORD_ENTRY
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.AuthenticationDismissed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.DismissMetadataKeyDialog
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.Initialize
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.MfaClosed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.TrustNewMetadataKey
+import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.TrustedMetadataKeyDeleted
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerIntent.UserAuthenticated
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.Cancel
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.NavigateToAuth
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.responsestrategy.ReturnCredentialResponseStrategy
+import com.passbolt.mobile.android.feature.metadatakeytrust.NewMetadataKeyTrustDialog
+import com.passbolt.mobile.android.feature.metadatakeytrust.TrustedMetadataKeyDeletedDialog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
@@ -111,6 +116,7 @@ internal fun CredentialManagerScreen(
     CredentialManagerScreen(
         state = state,
         requestKind = request.kind,
+        onIntent = viewModel::onIntent,
     )
 }
 
@@ -118,12 +124,29 @@ internal fun CredentialManagerScreen(
 internal fun CredentialManagerScreen(
     state: CredentialManagerState,
     requestKind: CredentialManagerRequestKind,
+    onIntent: (CredentialManagerIntent) -> Unit,
 ) {
     PassboltTheme {
         ProgressDialog(
             isVisible = state.showProgress,
             message = progressMessage(requestKind),
         )
+
+        state.metadataKeyModifiedDialog?.let { model ->
+            NewMetadataKeyTrustDialog(
+                newKeyToTrustModel = model,
+                onTrustClick = { onIntent(TrustNewMetadataKey(model)) },
+                onDismiss = { onIntent(DismissMetadataKeyDialog) },
+            )
+        }
+
+        state.metadataKeyDeletedDialog?.let { model ->
+            TrustedMetadataKeyDeletedDialog(
+                trustedKeyDeletedModel = model,
+                onTrustClick = { onIntent(TrustedMetadataKeyDeleted) },
+                onDismiss = { onIntent(DismissMetadataKeyDialog) },
+            )
+        }
     }
 }
 

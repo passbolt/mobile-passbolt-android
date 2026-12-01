@@ -23,6 +23,11 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
+
 internal data class CredentialManagerState(
     val showProgress: Boolean = false,
+    val metadataKeyModifiedDialog: NewMetadataKeyToTrustModel? = null,
+    val metadataKeyDeletedDialog: TrustedKeyDeletedModel? = null,
 )

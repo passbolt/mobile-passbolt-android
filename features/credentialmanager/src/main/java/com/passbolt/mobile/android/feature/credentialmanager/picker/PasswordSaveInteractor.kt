@@ -49,6 +49,8 @@ import com.passbolt.mobile.android.feature.credentialmanager.PasswordRequestTarg
 import com.passbolt.mobile.android.feature.credentialmanager.PasswordRequestTarget.WebOrigin
 import com.passbolt.mobile.android.feature.credentialmanager.originHost
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveDeletedMetadataKey
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveMetadataKeyToTrust
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveRefused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveTypeNoLongerOffered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.Saved
@@ -103,12 +105,12 @@ internal class PasswordSaveInteractor(
         return when (result) {
             is Success -> Saved
             is CannotCreateWithCurrentConfig -> SaveTypeNoLongerOffered
+            is MetadataKeyModified -> SaveMetadataKeyToTrust(result.keyToTrust)
+            is MetadataKeyDeleted -> SaveDeletedMetadataKey(result.deletedKey)
             is Failure,
             is CryptoFailure,
             is JsonSchemaValidationFailure,
             is Unauthorized,
-            is MetadataKeyModified,
-            is MetadataKeyDeleted,
             is MetadataKeyVerificationFailure,
             is FetchFailure,
             is ShareFailure,
@@ -133,9 +135,9 @@ internal class PasswordSaveInteractor(
             is Unauthorized ->
                 Timber.e("[CredMan] Password resource creation failed: the session is not valid")
             is MetadataKeyModified ->
-                Timber.e("[CredMan] Password resource creation failed: the metadata key changed, review it in the app")
+                Timber.w("[CredMan] Password resource not created: the metadata key changed and has to be trusted first")
             is MetadataKeyDeleted ->
-                Timber.e("[CredMan] Password resource creation failed: the trusted metadata key was deleted, review it in the app")
+                Timber.w("[CredMan] Password resource not created: the trusted metadata key was deleted and this has to be confirmed first")
             is MetadataKeyVerificationFailure ->
                 Timber.e("[CredMan] Password resource creation failed: the metadata key could not be verified")
             is FetchFailure, is ShareFailure, is SimulateShareFailure ->

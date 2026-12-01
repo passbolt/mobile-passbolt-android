@@ -77,7 +77,9 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.DeletedMetadataKey
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MetadataKeyToTrust
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
@@ -205,10 +207,21 @@ internal class PasskeyRegistrationInteractor(
             val metadata = passkeyMetadata(options, caller, storedCredentialId, storedUsername)
             val secret = passkeySecret(options, storedCredentialId, storedUsername, keyPair.private, credWithUv)
             Timber.d("[CredMan] Key material generated, creating the passkey resource")
-            when (createResource(metadata, secret)) {
+            when (val creation = createResource(metadata, secret)) {
                 is Success -> registered(options, caller, credentialId, keyPair.public, credWithUv)
                 is CannotCreateWithCurrentConfig -> TypeNoLongerOffered
-                else -> Refused(PASSKEY_SAVE_FAILED)
+                is MetadataKeyModified -> MetadataKeyToTrust(creation.keyToTrust)
+                is MetadataKeyDeleted -> DeletedMetadataKey(creation.deletedKey)
+                is Failure,
+                is CryptoFailure,
+                is JsonSchemaValidationFailure,
+                is Unauthorized,
+                is MetadataKeyVerificationFailure,
+                is FetchFailure,
+                is ShareFailure,
+                is SimulateShareFailure,
+                is PermissionsDrifted,
+                -> Refused(PASSKEY_SAVE_FAILED)
             }
         } finally {
             credWithUv.erase()
@@ -292,9 +305,9 @@ internal class PasskeyRegistrationInteractor(
             is Unauthorized ->
                 Timber.e("[CredMan] Passkey resource creation failed: the session is not valid")
             is MetadataKeyModified ->
-                Timber.e("[CredMan] Passkey resource creation failed: the metadata key changed, review it in the app")
+                Timber.w("[CredMan] Passkey resource not created: the metadata key changed and has to be trusted first")
             is MetadataKeyDeleted ->
-                Timber.e("[CredMan] Passkey resource creation failed: the trusted metadata key was deleted, review it in the app")
+                Timber.w("[CredMan] Passkey resource not created: the trusted metadata key was deleted and this has to be confirmed first")
             is MetadataKeyVerificationFailure ->
                 Timber.e("[CredMan] Passkey resource creation failed: the metadata key could not be verified")
             is FetchFailure, is ShareFailure, is SimulateShareFailure ->
