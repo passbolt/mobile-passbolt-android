@@ -27,6 +27,7 @@ import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
 import com.passbolt.mobile.android.core.webauthn.dto.PublicKeyCredentialCreationOptionsDto
+import timber.log.Timber
 
 class PasskeyCreationOptionsParser(
     private val requestJsonReader: RequestJsonReader,
@@ -37,15 +38,21 @@ class PasskeyCreationOptionsParser(
         caller: WebAuthnCaller,
     ): ParseResult<PasskeyCreationOptions> =
         requestJsonReader.parse(requestJson, PublicKeyCredentialCreationOptionsDto.serializer()) { options ->
-            val rpId =
+            val requestedRpId =
                 when (val result = relyingPartyId(options.rp.id, caller)) {
                     is Parsed -> result.options
                     Malformed -> return@parse Malformed
                     RelyingPartyIdMissing -> return@parse RelyingPartyIdMissing
                 }
+            val rpId = storableRelyingPartyIdOrNull(requestedRpId)
+            if (rpId == null) {
+                Timber.w("[CredMan] The relying party id of the creation request is not a host name that can be stored")
+                return@parse Malformed
+            }
             Parsed(
                 PasskeyCreationOptions(
                     rpId = rpId,
+                    requestedRpId = requestedRpId,
                     rpName = options.rp.name,
                     userHandle = boundedBase64UrlOrNull(options.user.id, USER_HANDLE_MAX_BYTES) ?: return@parse Malformed,
                     userName = options.user.name,

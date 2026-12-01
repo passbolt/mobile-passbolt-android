@@ -126,9 +126,49 @@ internal class CredentialManagerViewModel(
                     systemBiometricUnlock.discardUnusedCipher()
                     emitSideEffect(Cancel)
                 }
-                systemBiometricUnlock.unlock(selectedAccount, request.biometricPromptResult) -> verifiedBySystemPrompt()
-                else -> emitSideEffect(verificationSideEffect())
+                else -> verifyUnlessRefused(selectedAccount)
             }
+        }
+    }
+
+    private suspend fun verifyUnlessRefused(selectedAccount: String) {
+        val refusal = requestRefusal()
+        if (refusal != null) {
+            refuseBeforeUnlock(refusal)
+        } else {
+            verifyUser(selectedAccount)
+        }
+    }
+
+    private fun refuseBeforeUnlock(refusal: CredentialManagerSideEffect) {
+        Timber.w("[CredMan] The %s request is refused before the vault is unlocked", request.kind)
+        systemBiometricUnlock.discardUnusedCipher()
+        emitSideEffect(refusal)
+    }
+
+    private suspend fun verifyUser(selectedAccount: String) {
+        if (systemBiometricUnlock.unlock(selectedAccount, request.biometricPromptResult)) {
+            verifiedBySystemPrompt()
+        } else {
+            emitSideEffect(verificationSideEffect())
+        }
+    }
+
+    private fun requestRefusal(): CredentialManagerSideEffect? =
+        when (request) {
+            is PasskeyCreation -> passkeyCreationRefusal(request.request)
+            is PasskeyEntry, is PasswordCreation, is PasswordEntry -> null
+        }
+
+    private fun passkeyCreationRefusal(providerRequest: ProviderCreateCredentialRequest): CredentialManagerSideEffect? {
+        val callingRequest = providerRequest.callingRequest as? CreatePublicKeyCredentialRequest
+        val callerIdentity = callerIdentityResolver.resolve(providerRequest.callingAppInfo)
+        return if (callingRequest == null || callerIdentity == null) {
+            null
+        } else {
+            passkeyRegistrationInteractor
+                .requestRefusal(callingRequest.requestJson, callerIdentity)
+                ?.let(::registrationSideEffect)
         }
     }
 
@@ -238,12 +278,15 @@ internal class CredentialManagerViewModel(
             return Cancel
         }
         val registration = ceremonyOutcome { passkeyRegistrationInteractor.register(callingRequest.requestJson, callerIdentity) }
-        return when (registration) {
+        return registrationSideEffect(registration)
+    }
+
+    private fun registrationSideEffect(registration: PasskeyRegistrationResult?): CredentialManagerSideEffect =
+        when (registration) {
             is Registered -> ReturnResponse(PublicKeyResponse(registration.responseJson))
             is Refused -> ReturnFailure(registration.failure)
             TypeNoLongerOffered, MalformedRequest, null -> Cancel
         }
-    }
 
     private suspend fun assertionOutcome(entry: PasskeyEntry): CredentialManagerSideEffect {
         val credentialOptions = entry.request.credentialOptions

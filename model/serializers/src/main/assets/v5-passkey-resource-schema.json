@@ -96,19 +96,19 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 253,
-      "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
+      "pattern": "^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
     },
     "credential_id": {
       "type": "string",
       "minLength": 22,
       "maxLength": 1364,
-      "pattern": "^[A-Za-z0-9_-]+$"
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$"
     },
     "user_handle": {
       "type": "string",
       "minLength": 2,
       "maxLength": 86,
-      "pattern": "^[A-Za-z0-9_-]+$"
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$"
     },
     "prf_support": {
       "type": "boolean"

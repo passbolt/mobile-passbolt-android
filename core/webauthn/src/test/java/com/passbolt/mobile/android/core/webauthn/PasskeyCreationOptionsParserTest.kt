@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.core.webauthn
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
@@ -114,6 +115,86 @@ class PasskeyCreationOptionsParserTest : KoinTest {
     @Test
     fun `a blank rp id is malformed, not missing`() {
         assertThat(parser.parse(creationRequest(rp = """{"id":"  "}"""), BROWSER)).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `an upper-case rp id is lower-cased and the id as requested is kept beside it`() {
+        val options = (parser.parse(creationRequest(rp = """{"id":"Login.Example.COM"}"""), NATIVE_APP) as Parsed).options
+
+        assertThat(options.rpId).isEqualTo("login.example.com")
+        assertThat(options.requestedRpId).isEqualTo("Login.Example.COM")
+    }
+
+    @Test
+    fun `a lower-case rp id is kept as requested`() {
+        val options = (parser.parse(creationRequest(rp = """{"id":"example.com"}"""), NATIVE_APP) as Parsed).options
+
+        assertThat(options.rpId).isEqualTo("example.com")
+        assertThat(options.requestedRpId).isEqualTo("example.com")
+    }
+
+    @Test
+    fun `host names the specification allows are accepted as rp id`() {
+        listOf(
+            "example.com",
+            "localhost",
+            "a.b",
+            "example.co.uk",
+            "_dmarc.example.com",
+            "xn--bcher-kva.example",
+            "exa-mple.c0m",
+            "${"a".repeat(63)}.com",
+            LONGEST_HOST,
+        ).forEach { rpId ->
+            val result = parser.parse(creationRequest(rp = """{"id":"$rpId"}"""), NATIVE_APP)
+
+            assertWithMessage(rpId).that((result as? Parsed)?.options?.rpId).isEqualTo(rpId)
+        }
+    }
+
+    @Test
+    fun `an rp id that is not a host name of the specification is malformed`() {
+        listOf(
+            "192.168.0.1",
+            "[::1]",
+            "example.com:8443",
+            "example.com.",
+            ".example.com",
+            "example..com",
+            "-example.com",
+            "example-.com",
+            "example.c_m",
+            "example.123",
+            "example.1com",
+            "ex\u00e4mple.com",
+            "example.com/login",
+            "https://example.com",
+            "exam ple.com",
+            "${"a".repeat(64)}.com",
+            "${LONGEST_HOST}a",
+        ).forEach { rpId ->
+            assertWithMessage(rpId).that(parser.parse(creationRequest(rp = """{"id":"$rpId"}"""), NATIVE_APP)).isEqualTo(Malformed)
+        }
+    }
+
+    @Test
+    fun `an rp id with a line break is malformed`() {
+        listOf("""example.com\n""", """\nexample.com""", """evil\nexample.com""").forEach { rpId ->
+            assertWithMessage(rpId).that(parser.parse(creationRequest(rp = """{"id":"$rpId"}"""), NATIVE_APP)).isEqualTo(Malformed)
+        }
+    }
+
+    @Test
+    fun `a letter outside ascii that lower-cases to an ascii letter is not folded into the rp id`() {
+        assertThat(parser.parse(creationRequest(rp = """{"id":"example\u212A.com"}"""), NATIVE_APP)).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `a browser host used for a missing rp id goes through the same check`() {
+        val request = creationRequest(rp = """{"name":"Example"}""")
+
+        assertThat(parser.parse(request, Browser("https://192.168.0.1"))).isEqualTo(Malformed)
+        assertThat((parser.parse(request, Browser("https://Login.Example.com")) as Parsed).options.rpId).isEqualTo("login.example.com")
     }
 
     @Test
@@ -391,4 +472,8 @@ class PasskeyCreationOptionsParserTest : KoinTest {
             excludeCredentials?.let { """"excludeCredentials":$it""" },
             extra,
         ).joinToString(",", "{", "}")
+
+    private companion object {
+        private val LONGEST_HOST = "${"a".repeat(63)}.".repeat(3) + "a".repeat(61)
+    }
 }

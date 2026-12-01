@@ -37,6 +37,7 @@ val credentialManagerModule =
         singleOf(::IsPasskeyTypeOfferedUseCase)
         factoryOf(::PasskeyCandidatesProvider)
         factoryOf(::PasskeyBeginPhaseResolver)
+        factoryOf(::PasskeyCreationRequestChecker)
         factory { EntryPendingIntentFactory(context = androidContext()) }
         factory { PasskeyEntriesBuilder(context = androidContext(), entryPendingIntentFactory = get()) }
         singleOf(::PasswordMatcher)

@@ -846,8 +846,65 @@ class SecretValidationTest : KoinTest {
                     passkeySecret().apply { addProperty("resource_type_id", "c5f3c2a2-0e1b-4c1a-9e6d-0f1b2c3d4e5f") },
                     passkeySecret().apply { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MAX_LENGTH)) },
                     passkeySecret().apply { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH)) },
+                    passkeySecret().apply { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 1)) },
+                    passkeySecret().apply { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 2)) },
+                    passkeySecret().apply { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH + 1)) },
+                    passkeySecret().apply { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH + 2)) },
                     passkeySecret().apply { addProperty("rp_id", "login.example.com") },
                 ).map { gson.toJson(it) }
+
+            val results = validSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.all { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a base64url value of a length that cannot decode should be rejected - v5`() =
+        runTest {
+            val invalidSecrets =
+                listOf(
+                    passkeySecret().apply { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH)) },
+                    passkeySecret().apply { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_UNDECODABLE_LENGTH)) },
+                ).map { gson.toJson(it) }
+
+            val results = invalidSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.none { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a relying party id that is not a host name should be rejected - v5`() =
+        runTest {
+            val invalidSecrets =
+                listOf(
+                    "192.168.0.1",
+                    "example.com.",
+                    ".example.com",
+                    "-example.com",
+                    "example-.com",
+                    "example.c_m",
+                    "example.123",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH + 1)}.com",
+                ).map { rpId -> gson.toJson(passkeySecret().apply { addProperty("rp_id", rpId) }) }
+
+            val results = invalidSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.none { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a host name as relying party id should not be rejected - v5`() =
+        runTest {
+            val validSecrets =
+                listOf(
+                    "localhost",
+                    "a.b",
+                    "_dmarc.example.com",
+                    "xn--bcher-kva.example",
+                    "exa-mple.c0m",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH)}.com",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH)}.".repeat(3) + "a".repeat(61),
+                ).map { rpId -> gson.toJson(passkeySecret().apply { addProperty("rp_id", rpId) }) }
 
             val results = validSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
 
@@ -905,8 +962,11 @@ class SecretValidationTest : KoinTest {
         const val V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH = 90
         const val V5_PASSKEY_PRIVATE_KEY_MAX_LENGTH = 256
         const val V5_PASSKEY_RP_ID_MAX_LENGTH = 253
+        const val V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH = 63
         const val V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH = 22
         const val V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH = 1364
+        const val V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH = 25
+        const val V5_PASSKEY_PRIVATE_KEY_UNDECODABLE_LENGTH = 93
         const val V5_PASSKEY_HMAC_SEED_LENGTH = 43
         const val V5_PASSKEY_ES256_ALGORITHM = -7
         const val V5_PASSKEY_RS256_ALGORITHM = -257

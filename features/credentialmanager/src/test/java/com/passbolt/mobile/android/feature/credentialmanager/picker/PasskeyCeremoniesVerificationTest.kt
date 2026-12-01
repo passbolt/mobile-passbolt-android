@@ -26,6 +26,7 @@ package com.passbolt.mobile.android.feature.credentialmanager.picker
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.passbolt.mobile.android.commontest.urimatcher.TestPublicSuffixChecker
 import com.passbolt.mobile.android.core.webauthn.AssertionResponseBuilder
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
@@ -52,6 +53,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
 import com.passbolt.mobile.android.feature.credentialmanager.CallerVerifier
 import com.passbolt.mobile.android.feature.credentialmanager.OwnServerMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestChecker
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
@@ -113,7 +115,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
 
     private val registrar by lazy {
         PasskeyRegistrationInteractor(
-            passkeyCreationOptionsParser = get<PasskeyCreationOptionsParser>(),
+            passkeyCreationRequestChecker = PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), TestPublicSuffixChecker()),
             callerVerifier = callerVerifier,
             ownServerMatcher = OwnServerMatcher(getSelectedAccountDataUseCase),
             passkeyCandidatesProvider = passkeyCandidatesProvider,

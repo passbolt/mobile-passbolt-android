@@ -126,6 +126,22 @@ class PasskeyCandidateMappingTest : KoinTest {
     }
 
     @Test
+    fun `a passkey whose credential id or user handle has a length that cannot decode is not a candidate`() {
+        assertThat(resource(V5Passkey.slug, passkeyMetadata(credentialId = "Y3JlZGVudGlhbC1pZAaaa")).toPasskeyCandidate()).isNull()
+        assertThat(resource(V5Passkey.slug, passkeyMetadata(userHandle = "dXNlci1oYW5kbGUaa")).toPasskeyCandidate()).isNull()
+    }
+
+    @Test
+    fun `a passkey whose credential id or user handle has a line break is not a candidate`() {
+        listOf("$CREDENTIAL_ID\\n", "$CREDENTIAL_ID\\n$CREDENTIAL_ID", "\\n$CREDENTIAL_ID").forEach { credentialId ->
+            assertThat(resource(V5Passkey.slug, passkeyMetadata(credentialId = credentialId)).toPasskeyCandidate()).isNull()
+        }
+        listOf("$USER_HANDLE\\n", "$USER_HANDLE\\n$USER_HANDLE", "\\n$USER_HANDLE").forEach { userHandle ->
+            assertThat(resource(V5Passkey.slug, passkeyMetadata(userHandle = userHandle)).toPasskeyCandidate()).isNull()
+        }
+    }
+
+    @Test
     fun `a passkey with unreadable metadata is not a candidate`() {
         assertThat(resource(V5Passkey.slug, "{ not json").toPasskeyCandidate()).isNull()
     }

@@ -31,6 +31,8 @@ import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteriaParser
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDataUseCase
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.NotAccepted
 import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyTypeOfferedUseCase
 import timber.log.Timber
 
@@ -41,6 +43,7 @@ class PasskeyBeginPhaseResolver(
     private val passkeyMatchCriteriaParser: PasskeyMatchCriteriaParser,
     private val ownServerMatcher: OwnServerMatcher,
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
+    private val passkeyCreationRequestChecker: PasskeyCreationRequestChecker,
 ) {
     suspend fun passkeyEntries(
         options: List<PasskeyGetOption>,
@@ -52,12 +55,45 @@ class PasskeyBeginPhaseResolver(
             emptyList()
         }
 
-    suspend fun createEntryAccountEmail(): String? {
-        if (!isPasskeyTypeOffered()) return null
-        if (!resourceAccessInteractor.canCreateV5Resource(folderId = null)) {
-            Timber.d("[CredMan] The selected account cannot create resources at the root")
-            return null
+    suspend fun createEntryAccountEmail(
+        requestJson: String,
+        caller: WebAuthnCaller?,
+    ): String? =
+        if (isPasskeyTypeOffered() && isCreationRequestAccepted(requestJson, caller) && canCreateAtRoot()) {
+            selectedAccountEmail()
+        } else {
+            null
         }
+
+    private fun isCreationRequestAccepted(
+        requestJson: String,
+        caller: WebAuthnCaller?,
+    ): Boolean =
+        if (caller == null) {
+            Timber.d("[CredMan] The caller of the begin create request is not known, the request is checked once the entry is picked")
+            true
+        } else {
+            isAccepted(passkeyCreationRequestChecker.check(requestJson, caller))
+        }
+
+    private fun isAccepted(check: PasskeyCreationRequestCheck): Boolean =
+        when (check) {
+            is Accepted -> true
+            is NotAccepted -> {
+                Timber.w("[CredMan] No create entry offered, the creation request is not accepted: %s", check)
+                false
+            }
+        }
+
+    private suspend fun canCreateAtRoot(): Boolean {
+        val isAllowed = resourceAccessInteractor.canCreateV5Resource(folderId = null)
+        if (!isAllowed) {
+            Timber.d("[CredMan] The selected account cannot create resources at the root")
+        }
+        return isAllowed
+    }
+
+    private fun selectedAccountEmail(): String? {
         val email = getSelectedAccountDataUseCase.execute(Unit).email
         if (email == null) {
             Timber.d("[CredMan] The selected account has no email to label the create entry with")

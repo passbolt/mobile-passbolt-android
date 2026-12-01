@@ -51,6 +51,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAsser
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.MalformedRequest
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
@@ -74,6 +75,7 @@ import org.koin.test.KoinTest
 import org.koin.test.KoinTestRule
 import org.koin.test.get
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
@@ -201,7 +203,52 @@ class CredentialManagerViewModelTest : KoinTest {
                 viewModel.onIntent(Initialize)
                 assertThat(awaitItem()).isEqualTo(ReturnFailure(PASSKEY_SAVE_FAILED))
             }
-            verifyNoInteractions(get<PasskeyRegistrationInteractor>())
+            verify(get<PasskeyRegistrationInteractor>(), never()).register(any(), any())
+        }
+
+    @Test
+    fun `a creation request the checks refuse fails before the vault is unlocked and before any verification`() =
+        runTest {
+            get<PasskeyRegistrationInteractor>().stub {
+                on { requestRefusal(REQUEST_JSON, DEFAULT_CALLER_IDENTITY) } doReturn Refused(RELYING_PARTY_NOT_ALLOWED)
+            }
+            val viewModel: CredentialManagerViewModel = get { parametersOf(passkeyCreation()) }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(Initialize)
+                assertThat(awaitItem()).isEqualTo(ReturnFailure(RELYING_PARTY_NOT_ALLOWED))
+            }
+            verify(get<SystemBiometricUnlock>()).discardUnusedCipher()
+            verify(get<SystemBiometricUnlock>(), never()).unlock(any(), anyOrNull())
+            verifyNoInteractions(get<PassphraseMemoryCache>(), get<BackendSessionResolver>())
+            verify(get<PasskeyRegistrationInteractor>(), never()).register(any(), any())
+        }
+
+    @Test
+    fun `a malformed creation request cancels before the vault is unlocked`() =
+        runTest {
+            get<PasskeyRegistrationInteractor>().stub {
+                on { requestRefusal(REQUEST_JSON, DEFAULT_CALLER_IDENTITY) } doReturn MalformedRequest
+            }
+            val viewModel: CredentialManagerViewModel = get { parametersOf(passkeyCreation()) }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(Initialize)
+                assertThat(awaitItem()).isEqualTo(Cancel)
+            }
+            verify(get<SystemBiometricUnlock>(), never()).unlock(any(), anyOrNull())
+        }
+
+    @Test
+    fun `a creation request the checks accept goes on to the verification`() =
+        runTest {
+            val viewModel: CredentialManagerViewModel = get { parametersOf(passkeyCreation()) }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(Initialize)
+                assertThat(awaitItem()).isEqualTo(NavigateToAuth(SignIn))
+            }
+            verify(get<PasskeyRegistrationInteractor>()).requestRefusal(REQUEST_JSON, DEFAULT_CALLER_IDENTITY)
         }
 
     @Test

@@ -49,3 +49,16 @@ internal fun relyingPartyId(
         requested.isBlank() -> Malformed
         else -> Parsed(requested)
     }
+
+internal fun storableRelyingPartyIdOrNull(requested: String): String? {
+    val lowerCased = requested.map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
+    return lowerCased.takeIf { it.length <= RELYING_PARTY_ID_MAX_LENGTH && RELYING_PARTY_ID_HOST.matches(it) }
+}
+
+private const val RELYING_PARTY_ID_MAX_LENGTH = 253
+
+private const val HOST_LABEL = "[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?"
+
+private const val HOST_LAST_LABEL = "[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
+
+private val RELYING_PARTY_ID_HOST = Regex("(?:$HOST_LABEL\\.)*$HOST_LAST_LABEL")
