@@ -308,7 +308,11 @@ class ResourceModelHandler(
                     }
                 }
                 V5Passkey -> {
-                    if (privateKey.isNullOrBlank() || rpId.isNullOrBlank() || credentialId.isNullOrBlank()) {
+                    val secretPasskey = passkey
+                    if (secretPasskey?.privateKey.isNullOrBlank() ||
+                        secretPasskey?.rpId.isNullOrBlank() ||
+                        secretPasskey?.credentialId.isNullOrBlank()
+                    ) {
                         Timber.e("Attempt to edit passkey resource with missing private key or binding fields")
                     }
                 }

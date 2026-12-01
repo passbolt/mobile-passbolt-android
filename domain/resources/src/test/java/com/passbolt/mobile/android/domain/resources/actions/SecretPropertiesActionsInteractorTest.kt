@@ -182,8 +182,8 @@ class SecretPropertiesActionsInteractorTest : KoinTest {
         private const val PLAIN_PASSWORD = "p4ssword"
 
         private const val PASSKEY_SECRET =
-            """{"object_type":"PASSBOLT_SECRET_DATA","resource_type_slug":"v5-passkey","rp_id":"example.com",""" +
-                """"credential_id":"Y3JlZGVudGlhbC1pZC0wMQ","algorithm":-7,""" +
-                """"private_key":"MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"}"""
+            """{"object_type":"PASSBOLT_SECRET_DATA","resource_type_slug":"v5-passkey","username":"ada@example.com",""" +
+                """"passkey":{"rp_id":"example.com","credential_id":"Y3JlZGVudGlhbC1pZC0wMQ","algorithm":-7,""" +
+                """"private_key":"MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"}}"""
     }
 }

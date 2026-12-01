@@ -32,6 +32,7 @@ import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.MALFORMED
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.RELYING_PARTY_ID_MISMATCH
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.UNSUPPORTED_ALGORITHM
+import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.USERNAME_MISMATCH
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Valid
 import java.security.GeneralSecurityException
 import java.security.PrivateKey
@@ -42,35 +43,43 @@ class PasskeySecretValidator(
 ) {
     fun validate(
         decryptedSecretJson: String,
+        metadataUsername: String,
         metadataRpId: String,
         metadataCredentialId: String,
     ): PasskeySecretValidation =
         when (val parsed = parser.parse(decryptedSecretJson)) {
-            is Parsed -> validate(parsed.options, metadataRpId, metadataCredentialId)
+            is Parsed -> validate(parsed.options, metadataUsername, metadataRpId, metadataCredentialId)
             else -> Invalid(MALFORMED)
         }
 
     private fun validate(
         secret: PasskeySecret,
+        metadataUsername: String,
         metadataRpId: String,
         metadataCredentialId: String,
     ): PasskeySecretValidation {
         val rejection =
-            bindingRejection(secret, metadataRpId, metadataCredentialId)
+            relyingPartyIdRejection(secret, metadataRpId)
+                ?: credentialIdRejection(secret, metadataCredentialId)
+                ?: usernameRejection(secret, metadataUsername)
                 ?: algorithmRejection(secret)
         return if (rejection != null) Invalid(rejection) else keyMaterial(secret)
     }
 
-    private fun bindingRejection(
+    private fun relyingPartyIdRejection(
         secret: PasskeySecret,
         metadataRpId: String,
+    ): Reason? = RELYING_PARTY_ID_MISMATCH.takeIf { secret.rpId != metadataRpId }
+
+    private fun credentialIdRejection(
+        secret: PasskeySecret,
         metadataCredentialId: String,
-    ): Reason? =
-        when {
-            secret.rpId != metadataRpId -> RELYING_PARTY_ID_MISMATCH
-            secret.credentialId != decodeOrNull(metadataCredentialId)?.toBase64Url() -> CREDENTIAL_ID_MISMATCH
-            else -> null
-        }
+    ): Reason? = CREDENTIAL_ID_MISMATCH.takeIf { secret.credentialId != decodeOrNull(metadataCredentialId)?.toBase64Url() }
+
+    private fun usernameRejection(
+        secret: PasskeySecret,
+        metadataUsername: String,
+    ): Reason? = USERNAME_MISMATCH.takeIf { secret.username != metadataUsername }
 
     private fun algorithmRejection(secret: PasskeySecret): Reason? =
         UNSUPPORTED_ALGORITHM.takeIf { secret.algorithm != Es256.COSE_ALGORITHM }

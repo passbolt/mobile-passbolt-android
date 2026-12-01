@@ -76,7 +76,7 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
             val registration = interactor.register(creationRequest(rpId = null), browser)
 
             assertThat(registration).isInstanceOf(Registered::class.java)
-            assertThat(createdMetadata().rpId).isEqualTo("login.example.com")
+            assertThat(createdMetadata().passkey?.rpId).isEqualTo("login.example.com")
             verify(callerVerifier).isAllowed("login.example.com", browser)
         }
 
@@ -246,7 +246,7 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
             val registration = interactor.register(creationRequest(rpId = "project.github.io"), BROWSER)
 
             assertThat(registration).isInstanceOf(Registered::class.java)
-            assertThat(createdMetadata().rpId).isEqualTo("project.github.io")
+            assertThat(createdMetadata().passkey?.rpId).isEqualTo("project.github.io")
         }
 
     @Test

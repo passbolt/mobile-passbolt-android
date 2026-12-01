@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.core.webauthn
 
 class PasskeySecret(
+    val username: String,
     val rpId: String,
     val credentialId: String,
     val algorithm: Int,

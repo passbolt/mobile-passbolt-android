@@ -63,7 +63,12 @@ fun getResourceDeleteConfirmationMessage(
     resource: ResourceUiModel?,
 ): String =
     if (resource?.isPasskey() == true) {
-        context.getString(LocalizationR.string.passkey_will_be_deleted, resource.metadataJsonModel.rpId.orEmpty())
+        context.getString(
+            LocalizationR.string.passkey_will_be_deleted,
+            resource.metadataJsonModel.passkey
+                ?.rpId
+                .orEmpty(),
+        )
     } else {
         context.getString(LocalizationR.string.resource_will_be_deleted)
     }

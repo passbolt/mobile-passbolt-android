@@ -89,9 +89,12 @@ internal val PASSKEY_RESOURCE_MODEL by lazy {
                     "name": "$RELYING_PARTY_ID",
                     "username": "$USERNAME",
                     "uris": ["https://$RELYING_PARTY_ID"],
-                    "rp_id": "$RELYING_PARTY_ID",
-                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                    "user_handle": "dXNlci1oYW5kbGU"
+                    "passkey": {
+                        "rp_id": "$RELYING_PARTY_ID",
+                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                        "user_handle": "dXNlci1oYW5kbGU",
+                        "prf_support": true
+                    }
                 }
                 """.trimIndent(),
             ),

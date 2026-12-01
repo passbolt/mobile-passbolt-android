@@ -24,8 +24,10 @@
 package com.passbolt.mobile.android.core.webauthn
 
 class NewPasskeySecret(
+    val username: String,
     val rpId: String,
     val credentialId: String,
+    val userDisplayName: String?,
     val pkcs8PrivateKey: ByteArray,
     val credWithUv: ByteArray,
     val credWithoutUv: ByteArray,

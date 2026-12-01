@@ -198,10 +198,14 @@ class ResourceDetailsScreenPasskeyTest : KoinTest {
                     .put("name", NAME)
                     .put("username", username)
                     .putOpt("uris", uri?.let { JSONArray(listOf(it)) })
-                    .put("rp_id", RELYING_PARTY_ID)
-                    .put("credential_id", "Y3JlZGVudGlhbC1pZC0wMQ")
-                    .put("user_handle", "dXNlci1oYW5kbGU")
-                    .putOpt("user_display_name", displayNameLeftInMetadata)
+                    .put(
+                        "passkey",
+                        JSONObject()
+                            .put("rp_id", RELYING_PARTY_ID)
+                            .put("credential_id", "Y3JlZGVudGlhbC1pZC0wMQ")
+                            .put("user_handle", "dXNlci1oYW5kbGU")
+                            .put("prf_support", true),
+                    ).putOpt("user_display_name", displayNameLeftInMetadata)
                     .toString(),
             ),
         metadataKeyId = null,

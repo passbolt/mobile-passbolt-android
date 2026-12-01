@@ -69,10 +69,12 @@ private val passkeyResourceModel =
                 "name": "Passbolt Local",
                 "username": "ada@passbolt.com",
                 "uris": ["https://passbolt.local"],
-                "rp_id": "passbolt.local",
-                "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                "user_handle": "dXNlci1oYW5kbGU",
-                "prf_support": true,
+                "passkey": {
+                    "rp_id": "passbolt.local",
+                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                    "user_handle": "dXNlci1oYW5kbGU",
+                    "prf_support": true
+                },
                 "description": "Sign in to the local instance."
             }
             """.trimIndent(),

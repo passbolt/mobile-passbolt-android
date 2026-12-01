@@ -138,7 +138,12 @@ class CreateResourceMoreMenuModelUseCaseTest : KoinTest {
                         "name": "passbolt.local",
                         "username": "john@passbolt.com",
                         "uris": ["https://passbolt.local"],
-                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ"
+                        "passkey": {
+                            "rp_id": "passbolt.local",
+                            "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                            "user_handle": "dXNlci1oYW5kbGU",
+                            "prf_support": true
+                        }
                     }
                     """.trimIndent(),
             )

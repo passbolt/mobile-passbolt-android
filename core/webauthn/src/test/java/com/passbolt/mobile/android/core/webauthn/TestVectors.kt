@@ -37,6 +37,7 @@ import java.security.spec.ECPublicKeySpec
 
 internal object TestVectors {
     const val RP_ID = "example.com"
+    const val USER_NAME = "ada@example.com"
     const val RP_ID_HASH_HEX = "a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce1947"
 
     const val RFC8152_X_HEX = "65eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d"
@@ -103,6 +104,7 @@ internal object TestVectors {
     fun passkeySecretJson(
         objectType: String = "PASSBOLT_SECRET_DATA",
         resourceTypeSlug: String = "v5-passkey",
+        username: String = USER_NAME,
         rpId: String = RP_ID,
         credentialId: String = CREDENTIAL_ID_BASE64URL,
         algorithm: Int = -7,
@@ -113,11 +115,17 @@ internal object TestVectors {
             .apply {
                 addProperty("object_type", objectType)
                 addProperty("resource_type_slug", resourceTypeSlug)
-                addProperty("rp_id", rpId)
-                addProperty("credential_id", credentialId)
-                addProperty("algorithm", algorithm)
-                addProperty("private_key", privateKey)
-                hmacCredentials?.let { add("hmac_credentials", it) }
+                addProperty("username", username)
+                add(
+                    "passkey",
+                    JsonObject().apply {
+                        addProperty("rp_id", rpId)
+                        addProperty("credential_id", credentialId)
+                        addProperty("algorithm", algorithm)
+                        addProperty("private_key", privateKey)
+                        hmacCredentials?.let { add("hmac_credentials", it) }
+                    },
+                )
             }.toString()
 
     fun hmacCredentialsJson(

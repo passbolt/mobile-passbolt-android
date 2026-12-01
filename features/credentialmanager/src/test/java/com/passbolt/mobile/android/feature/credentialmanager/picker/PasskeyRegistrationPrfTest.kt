@@ -56,7 +56,8 @@ internal class PasskeyRegistrationPrfTest : PasskeyRegistrationInteractorTestSet
 
             assertThat(extensionResults(registration)["prf"].asJsonObject.toString())
                 .isEqualTo("""{"enabled":true,"results":{"first":"$PRF_OUTPUT"}}""")
-            assertThat(createdSecretMembers()["hmac_credentials"].asJsonObject["cred_with_uv"].asString).isEqualTo(credWithUvBase64Url)
+            val hmacCredentials = createdSecretMembers()["passkey"].asJsonObject["hmac_credentials"].asJsonObject
+            assertThat(hmacCredentials["cred_with_uv"].asString).isEqualTo(credWithUvBase64Url)
         }
 
     @Test

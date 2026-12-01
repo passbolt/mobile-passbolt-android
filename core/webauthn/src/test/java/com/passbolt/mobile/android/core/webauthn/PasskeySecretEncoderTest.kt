@@ -36,6 +36,7 @@ import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_D_HEX
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_PKCS8_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_PKCS8_HEX
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RP_ID
+import com.passbolt.mobile.android.core.webauthn.TestVectors.USER_NAME
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.logger.Level
@@ -60,21 +61,38 @@ class PasskeySecretEncoderTest : KoinTest {
     fun `a new passkey secret is encoded with every member of the shared structure`() {
         val secret = encoded(newPasskeySecret())
 
-        assertThat(secret.keySet())
-            .containsExactly(
-                "object_type",
-                "resource_type_slug",
-                "rp_id",
-                "credential_id",
-                "algorithm",
-                "private_key",
-                "hmac_credentials",
-            )
+        val passkey = secret["passkey"].asJsonObject
+
+        assertThat(secret.keySet()).containsExactly("object_type", "resource_type_slug", "username", "passkey")
         assertThat(secret["object_type"].asString).isEqualTo("PASSBOLT_SECRET_DATA")
         assertThat(secret["resource_type_slug"].asString).isEqualTo("v5-passkey")
-        assertThat(secret["rp_id"].asString).isEqualTo(RP_ID)
-        assertThat(secret["credential_id"].asString).isEqualTo(CREDENTIAL_ID_BASE64URL)
-        assertThat(secret["private_key"].asString).isEqualTo(RFC8152_PKCS8_BASE64URL)
+        assertThat(secret["username"].asString).isEqualTo(USER_NAME)
+        assertThat(passkey.keySet()).containsExactly("rp_id", "credential_id", "algorithm", "private_key", "hmac_credentials")
+        assertThat(passkey["rp_id"].asString).isEqualTo(RP_ID)
+        assertThat(passkey["credential_id"].asString).isEqualTo(CREDENTIAL_ID_BASE64URL)
+        assertThat(passkey["private_key"].asString).isEqualTo(RFC8152_PKCS8_BASE64URL)
+    }
+
+    @Test
+    fun `an empty user name is written as an empty string`() {
+        val secret = encoded(newPasskeySecret(username = ""))
+
+        assertThat(secret["username"].asJsonPrimitive.isString).isTrue()
+        assertThat(secret["username"].asString).isEmpty()
+    }
+
+    @Test
+    fun `a user display name is written inside the passkey member`() {
+        val passkey = encoded(newPasskeySecret(userDisplayName = "Ada Lovelace"))["passkey"].asJsonObject
+
+        assertThat(passkey["user_display_name"].asString).isEqualTo("Ada Lovelace")
+    }
+
+    @Test
+    fun `a secret without a user display name has no such member`() {
+        val passkey = encoded(newPasskeySecret(userDisplayName = null))["passkey"].asJsonObject
+
+        assertThat(passkey.has("user_display_name")).isFalse()
     }
 
     @Test
@@ -82,12 +100,12 @@ class PasskeySecretEncoderTest : KoinTest {
         val secretJson = encoder.encode(newPasskeySecret())
 
         assertThat(secretJson).contains("\"algorithm\":-7")
-        assertThat(encoded(newPasskeySecret())["algorithm"].asJsonPrimitive.isNumber).isTrue()
+        assertThat(encoded(newPasskeySecret())["passkey"].asJsonObject["algorithm"].asJsonPrimitive.isNumber).isTrue()
     }
 
     @Test
     fun `the hmac credentials name hmac-sha256 and carry both seeds as unpadded base64url`() {
-        val hmacCredentials = encoded(newPasskeySecret())["hmac_credentials"].asJsonObject
+        val hmacCredentials = encoded(newPasskeySecret())["passkey"].asJsonObject["hmac_credentials"].asJsonObject
 
         assertThat(hmacCredentials.keySet()).containsExactly("algorithm", "cred_with_uv", "cred_without_uv")
         assertThat(hmacCredentials["algorithm"].asString).isEqualTo("hmac-sha256")
@@ -97,7 +115,7 @@ class PasskeySecretEncoderTest : KoinTest {
 
     @Test
     fun `an encoded secret validates back to the key and the seed for a verified user`() {
-        val validation = validator.validate(encoder.encode(newPasskeySecret()), RP_ID, CREDENTIAL_ID_BASE64URL)
+        val validation = validator.validate(encoder.encode(newPasskeySecret()), USER_NAME, RP_ID, CREDENTIAL_ID_BASE64URL)
 
         val valid = validation as Valid
         assertThat((valid.privateKey as ECPrivateKey).s).isEqualTo(BigInteger(RFC8152_D_HEX, 16))
@@ -117,12 +135,16 @@ class PasskeySecretEncoderTest : KoinTest {
 
     private fun encoded(secret: NewPasskeySecret): JsonObject = JsonParser.parseString(encoder.encode(secret)).asJsonObject
 
-    private fun newPasskeySecret() =
-        NewPasskeySecret(
-            rpId = RP_ID,
-            credentialId = CREDENTIAL_ID_BASE64URL,
-            pkcs8PrivateKey = RFC8152_PKCS8_HEX.hexToBytes(),
-            credWithUv = CRED_WITH_UV_HEX.hexToBytes(),
-            credWithoutUv = CRED_WITHOUT_UV_HEX.hexToBytes(),
-        )
+    private fun newPasskeySecret(
+        username: String = USER_NAME,
+        userDisplayName: String? = null,
+    ) = NewPasskeySecret(
+        username = username,
+        rpId = RP_ID,
+        credentialId = CREDENTIAL_ID_BASE64URL,
+        userDisplayName = userDisplayName,
+        pkcs8PrivateKey = RFC8152_PKCS8_HEX.hexToBytes(),
+        credWithUv = CRED_WITH_UV_HEX.hexToBytes(),
+        credWithoutUv = CRED_WITHOUT_UV_HEX.hexToBytes(),
+    )
 }

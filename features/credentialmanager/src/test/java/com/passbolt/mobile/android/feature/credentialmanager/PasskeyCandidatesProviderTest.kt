@@ -185,14 +185,23 @@ class PasskeyCandidatesProviderTest : KoinTest {
         uri: String,
         credentialId: String?,
     ): String =
-        listOfNotNull(
+        listOf(
             """"object_type":"PASSBOLT_RESOURCE_METADATA"""",
             """"name":"Example"""",
             """"username":"ada@passbolt.com"""",
             """"uris":["$uri"]""",
+            """"passkey":${passkeyMembers(rpId, credentialId)}""",
+        ).joinToString(",", "{", "}")
+
+    private fun passkeyMembers(
+        rpId: String,
+        credentialId: String?,
+    ): String =
+        listOfNotNull(
             """"rp_id":"$rpId"""",
             credentialId?.let { """"credential_id":"$it"""" },
             """"user_handle":"dXNlci1oYW5kbGU"""",
+            """"prf_support":true""",
         ).joinToString(",", "{", "}")
 
     private companion object {

@@ -47,20 +47,25 @@ import org.mockito.kotlin.whenever
 
 internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationInteractorTestSetup() {
     @Test
-    fun `a passkey is created at the root with exactly the name, the username, one uri and the binding fields`() =
+    fun `a passkey is created at the root with exactly the name, the username, one uri and the passkey fields`() =
         runTest {
             interactor.register(creationRequest(), BROWSER)
 
-            val metadata = createdMetadata()
-            assertThat(metadata.name).isEqualTo(RP_NAME)
-            assertThat(metadata.username).isEqualTo(USER_NAME)
-            assertThat(metadata.uris).containsExactly("https://example.com")
-            assertThat(metadata.rpId).isEqualTo(RP_ID)
-            assertThat(metadata.credentialId).isEqualTo(CREDENTIAL_ID_BASE64URL)
-            assertThat(metadata.userHandle).isEqualTo(USER_HANDLE)
-            assertThat(metadata.prfSupport).isTrue()
-            assertThat(JsonParser.parseString(requireNotNull(metadata.json)).asJsonObject.keySet())
-                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle", "prf_support")
+            val expectedMetadata =
+                """
+                {
+                    "name": "$RP_NAME",
+                    "username": "$USER_NAME",
+                    "uris": ["https://example.com"],
+                    "passkey": {
+                        "rp_id": "$RP_ID",
+                        "credential_id": "$CREDENTIAL_ID_BASE64URL",
+                        "user_handle": "$USER_HANDLE",
+                        "prf_support": true
+                    }
+                }
+                """.trimIndent()
+            assertThat(JsonParser.parseString(requireNotNull(createdMetadata().json))).isEqualTo(JsonParser.parseString(expectedMetadata))
         }
 
     @Test
@@ -68,22 +73,66 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
         runTest {
             interactor.register(creationRequest(), BROWSER)
 
-            val secret = createdSecretMembers()
-            assertThat(secret.keySet())
-                .containsExactly(
-                    "object_type",
-                    "resource_type_slug",
-                    "rp_id",
-                    "credential_id",
-                    "algorithm",
-                    "private_key",
-                    "hmac_credentials",
-                )
-            assertThat(secret["object_type"].asString).isEqualTo("PASSBOLT_SECRET_DATA")
-            assertThat(secret["resource_type_slug"].asString).isEqualTo("v5-passkey")
-            assertThat(secret["rp_id"].asString).isEqualTo(RP_ID)
-            assertThat(secret["credential_id"].asString).isEqualTo(CREDENTIAL_ID_BASE64URL)
-            assertThat(secret["private_key"].asString).isEqualTo(pkcs8PrivateKeyBase64Url)
+            val expectedSecret =
+                """
+                {
+                    "object_type": "PASSBOLT_SECRET_DATA",
+                    "resource_type_slug": "v5-passkey",
+                    "username": "$USER_NAME",
+                    "passkey": {
+                        "rp_id": "$RP_ID",
+                        "credential_id": "$CREDENTIAL_ID_BASE64URL",
+                        "algorithm": -7,
+                        "private_key": "$pkcs8PrivateKeyBase64Url",
+                        "user_display_name": "$USER_DISPLAY_NAME",
+                        "hmac_credentials": {
+                            "algorithm": "hmac-sha256",
+                            "cred_with_uv": "$credWithUvBase64Url",
+                            "cred_without_uv": "$credWithoutUvBase64Url"
+                        }
+                    }
+                }
+                """.trimIndent()
+            assertThat(createdSecretMembers()).isEqualTo(JsonParser.parseString(expectedSecret))
+        }
+
+    @Test
+    fun `the user name is stored once cut and equal in the metadata and in the secret`() =
+        runTest {
+            interactor.register(creationRequest(userName = "u".repeat(300)), BROWSER)
+
+            assertThat(createdMetadata().username).isEqualTo("u".repeat(255))
+            assertThat(createdSecretMembers()["username"].asString).isEqualTo("u".repeat(255))
+        }
+
+    @Test
+    fun `a request without a user name stores an empty username in the metadata and in the secret`() =
+        runTest {
+            interactor.register(creationRequest(userName = null), BROWSER)
+
+            assertThat(createdMetadata().username).isEmpty()
+            assertThat(createdSecretMembers()["username"].asJsonPrimitive.isString).isTrue()
+            assertThat(createdSecretMembers()["username"].asString).isEmpty()
+        }
+
+    @Test
+    fun `a request without a user display name or with an empty one stores no user display name`() =
+        runTest {
+            listOf(null, "").forEach { userDisplayName ->
+                interactor.register(creationRequest(userDisplayName = userDisplayName), BROWSER)
+
+                assertThat(lastCreatedSecretMembers()["passkey"].asJsonObject.has("user_display_name")).isFalse()
+            }
+        }
+
+    @Test
+    fun `a user display name over 255 code points is stored cut and one of white space is stored as received`() =
+        runTest {
+            listOf("d".repeat(300) to "d".repeat(255), "   " to "   ").forEach { (userDisplayName, stored) ->
+                interactor.register(creationRequest(userDisplayName = userDisplayName), BROWSER)
+
+                assertThat(lastCreatedSecretMembers()["passkey"].asJsonObject["user_display_name"].asString).isEqualTo(stored)
+            }
         }
 
     @Test
@@ -91,7 +140,7 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
         runTest {
             interactor.register(creationRequest(), BROWSER)
 
-            val algorithm = createdSecretMembers()["algorithm"].asJsonPrimitive
+            val algorithm = createdSecretMembers()["passkey"].asJsonObject["algorithm"].asJsonPrimitive
             assertThat(algorithm.isNumber).isTrue()
             assertThat(algorithm.asInt).isEqualTo(ES256)
         }
@@ -101,7 +150,7 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
         runTest {
             interactor.register(creationRequest(), BROWSER)
 
-            val hmacCredentials = createdSecretMembers()["hmac_credentials"].asJsonObject
+            val hmacCredentials = createdSecretMembers()["passkey"].asJsonObject["hmac_credentials"].asJsonObject
             assertThat(hmacCredentials.keySet()).containsExactly("algorithm", "cred_with_uv", "cred_without_uv")
             assertThat(hmacCredentials["algorithm"].asString).isEqualTo("hmac-sha256")
             assertThat(hmacCredentials["cred_with_uv"].asString).isEqualTo(credWithUvBase64Url)
@@ -121,7 +170,7 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
             assertThat(metadata.name).isEqualTo(RP_ID)
             assertThat(metadata.username).isEmpty()
             assertThat(JsonParser.parseString(requireNotNull(metadata.json)).asJsonObject.keySet())
-                .containsExactly("name", "username", "uris", "rp_id", "credential_id", "user_handle", "prf_support")
+                .containsExactly("name", "username", "uris", "passkey")
         }
 
     @Test
@@ -228,8 +277,8 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
 
             assertThat(registration).isInstanceOf(Registered::class.java)
             assertThat(createdMetadata().uris).containsExactly("https://example.com")
-            assertThat(createdMetadata().rpId).isEqualTo(RP_ID)
-            assertThat(createdSecretMembers()["rp_id"].asString).isEqualTo(RP_ID)
+            assertThat(createdMetadata().passkey?.rpId).isEqualTo(RP_ID)
+            assertThat(createdSecretMembers()["passkey"].asJsonObject["rp_id"].asString).isEqualTo(RP_ID)
         }
 
     @Test
@@ -272,7 +321,7 @@ internal class PasskeyRegistrationStoredResourceTest : PasskeyRegistrationIntera
             assertThat(pkcs8PrivateKey).isEqualTo(ByteArray(pkcs8PrivateKey.size))
             assertThat(credWithUv).isEqualTo(ByteArray(credWithUv.size))
             assertThat(credWithoutUv).isEqualTo(ByteArray(credWithoutUv.size))
-            assertThat(createdSecret().privateKey).isEqualTo(pkcs8PrivateKeyBase64Url)
+            assertThat(createdSecret().passkey?.privateKey).isEqualTo(pkcs8PrivateKeyBase64Url)
         }
 
     @Test

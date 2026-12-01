@@ -208,6 +208,7 @@ internal class PasskeyAssertionSigner(
         val validation =
             passkeySecretValidator.validate(
                 decryptedSecretJson = decryptedSecretJson,
+                metadataUsername = candidate.userName,
                 metadataRpId = candidate.rpId,
                 metadataCredentialId = candidate.credentialId,
             )
@@ -217,7 +218,10 @@ internal class PasskeyAssertionSigner(
                 Refused(SECRET_VALIDATION_FAILURE)
             }
             is Valid -> {
-                if (candidate.resource.metadataJsonModel.prfSupport == true && validation.credWithUv == null) {
+                if (candidate.resource.metadataJsonModel.passkey
+                        ?.prfSupport == true &&
+                    validation.credWithUv == null
+                ) {
                     Timber.w("[CredMan] The passkey is marked as supporting PRF but its secret has no PRF secrets")
                 }
                 signWith(validation, candidate, options, suppliedClientDataHash, caller)

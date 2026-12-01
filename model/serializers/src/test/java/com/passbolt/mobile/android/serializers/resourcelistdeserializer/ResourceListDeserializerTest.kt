@@ -1126,9 +1126,15 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH + 1)}\""),
                 passkeyMetadata(userHandle = "\"dXNlci1oYW5kbGU=\""),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_UNDECODABLE_LENGTH)}\""),
+                passkeyMetadata(prfSupport = null),
                 passkeyMetadata(prfSupport = "\"true\""),
                 passkeyMetadata(prfSupport = "1"),
                 passkeyMetadata(prfSupport = "null"),
+                passkeyMetadata(passkey = null),
+                passkeyMetadata(passkey = "null"),
+                passkeyMetadata(passkey = "\"example.com\""),
+                passkeyMetadata(passkey = "[]"),
+                passkeyMetadata(passkey = "{}"),
             )
 
         val results =
@@ -1182,9 +1188,27 @@ class ResourceListDeserializerTest : KoinTest {
                     "uris": ["https://login.example.com", "android://com.example.app"],
                     "description": "description",
                     "icon": {"type": "keepass-icon-set", "value": 7, "background_color": "#FF0000"},
-                    "rp_id": "example.com",
-                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                    "user_handle": "dXNlci1oYW5kbGU"
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                        "user_handle": "dXNlci1oYW5kbGU",
+                        "prf_support": false
+                    }
+                }
+                """.trimIndent(),
+                """
+                {
+                    "object_type": "PASSBOLT_RESOURCE_METADATA",
+                    "resource_type_id": "c7a0a0f4-6f6b-5b4e-9f0d-3a1e2b9c4d50",
+                    "name": "example.com",
+                    "username": "alice@example.com",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "yuDS1TCepE-VXzAgRc2VJw",
+                        "user_handle": "tgxcV0RS0EwaVt_lsRJB63GS0tUJcLPeJz5o2rlkG8M",
+                        "prf_support": true
+                    },
+                    "uris": ["https://login.example.com"]
                 }
                 """.trimIndent(),
                 passkeyMetadata(),
@@ -1236,13 +1260,24 @@ class ResourceListDeserializerTest : KoinTest {
         credentialId: String? = "\"Y3JlZGVudGlhbC1pZC0wMQ\"",
         userHandle: String? = "\"dXNlci1oYW5kbGU\"",
         objectType: String? = null,
-        prfSupport: String? = null,
+        prfSupport: String? = "true",
+        passkey: String? = passkeyMembers(rpId, credentialId, userHandle, prfSupport),
     ): String =
         listOfNotNull(
             objectType?.let { """"object_type": $it""" },
             name?.let { """"name": $it""" },
             username?.let { """"username": $it""" },
             uris?.let { """"uris": $it""" },
+            passkey?.let { """"passkey": $it""" },
+        ).joinToString(", ", "{", "}")
+
+    private fun passkeyMembers(
+        rpId: String?,
+        credentialId: String?,
+        userHandle: String?,
+        prfSupport: String?,
+    ): String =
+        listOfNotNull(
             rpId?.let { """"rp_id": $it""" },
             credentialId?.let { """"credential_id": $it""" },
             userHandle?.let { """"user_handle": $it""" },

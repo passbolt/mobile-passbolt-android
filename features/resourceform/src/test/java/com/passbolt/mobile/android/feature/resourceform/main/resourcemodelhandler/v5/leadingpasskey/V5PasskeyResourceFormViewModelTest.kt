@@ -379,9 +379,12 @@ class V5PasskeyResourceFormViewModelTest : KoinTest {
             "name": "$name",
             "username": "ada@example.com",
             "uris": ["https://example.com"],
-            "rp_id": "example.com",
-            "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-            "user_handle": "dXNlci1oYW5kbGU"
+            "passkey": {
+                "rp_id": "example.com",
+                "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                "user_handle": "dXNlci1oYW5kbGU",
+                "prf_support": true
+            }
             ${description?.let { """, "description": "$it"""" }.orEmpty()}
             ${icon?.let { """, "icon": $it""" }.orEmpty()}
         }
@@ -404,14 +407,18 @@ class V5PasskeyResourceFormViewModelTest : KoinTest {
             {
                 "object_type": "PASSBOLT_SECRET_DATA",
                 "resource_type_slug": "v5-passkey",
-                "rp_id": "example.com",
-                "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                "algorithm": -7,
-                "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw",
-                "hmac_credentials": {
-                    "algorithm": "hmac-sha256",
-                    "cred_with_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-                    "cred_without_uv": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                "username": "ada@example.com",
+                "passkey": {
+                    "rp_id": "example.com",
+                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                    "algorithm": -7,
+                    "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw",
+                    "user_display_name": "Ada Lovelace",
+                    "hmac_credentials": {
+                        "algorithm": "hmac-sha256",
+                        "cred_with_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                        "cred_without_uv": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                    }
                 }
             }
             """.trimIndent()

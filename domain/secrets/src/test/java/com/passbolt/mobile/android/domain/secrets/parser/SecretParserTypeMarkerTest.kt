@@ -286,10 +286,13 @@ class SecretParserTypeMarkerTest : KoinTest {
                 {
                     "object_type": "PASSBOLT_SECRET_DATA",
                     "resource_type_slug": "v5-default",
-                    "rp_id": "example.com",
-                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                    "algorithm": -7,
-                    "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"
+                    "username": "ada@example.com",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                        "algorithm": -7,
+                        "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"
+                    }
                 }
                 """.trimIndent()
 
@@ -314,21 +317,24 @@ class SecretParserTypeMarkerTest : KoinTest {
             {
                 "object_type": "PASSBOLT_SECRET_DATA",
                 "resource_type_slug": "v5-passkey",
-                "rp_id": "example.com",
-                "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                "algorithm": -7,
-                "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw",
-                "hmac_credentials": {
-                    "algorithm": "hmac-sha256",
-                    "cred_with_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-                    "cred_without_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                "username": "ada@example.com",
+                "passkey": {
+                    "rp_id": "example.com",
+                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                    "algorithm": -7,
+                    "private_key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw",
+                    "hmac_credentials": {
+                        "algorithm": "hmac-sha256",
+                        "cred_with_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                        "cred_without_uv": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    }
                 }
             }
             """.trimIndent()
 
         const val PASSKEY_SECRET_ON_ONE_LINE =
-            """{"object_type":"PASSBOLT_SECRET_DATA","resource_type_slug":"v5-passkey","rp_id":"example.com",""" +
-                """"credential_id":"Y3JlZGVudGlhbC1pZC0wMQ","algorithm":-7,""" +
-                """"private_key":"MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"}"""
+            """{"object_type":"PASSBOLT_SECRET_DATA","resource_type_slug":"v5-passkey","username":"ada@example.com",""" +
+                """"passkey":{"rp_id":"example.com","credential_id":"Y3JlZGVudGlhbC1pZC0wMQ","algorithm":-7,""" +
+                """"private_key":"MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"}}"""
     }
 }
