@@ -25,12 +25,8 @@ package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 import com.passbolt.mobile.android.common.extension.erase
 import com.passbolt.mobile.android.core.webauthn.NewPasskeySecret
-import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
-import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
-import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
 import com.passbolt.mobile.android.core.webauthn.PassboltAaguid
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptions
-import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.PasskeyKeyMaterialGenerator
 import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteria
 import com.passbolt.mobile.android.core.webauthn.PasskeyPrfEvaluator
@@ -44,6 +40,8 @@ import com.passbolt.mobile.android.core.webauthn.PasskeyPrfValues
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretEncoder
 import com.passbolt.mobile.android.core.webauthn.RegistrationResponseBuilder
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
+import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
+import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.NativeApp
 import com.passbolt.mobile.android.core.webauthn.toBase64Url
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
 import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult
@@ -66,6 +64,12 @@ import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
 import com.passbolt.mobile.android.feature.credentialmanager.CallerVerifier
 import com.passbolt.mobile.android.feature.credentialmanager.OwnServerMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Malformed
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.NotAccepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdMissing
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestChecker
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
@@ -81,11 +85,13 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
 import kotlinx.coroutines.flow.single
 import timber.log.Timber
+import java.net.URI
+import java.net.URISyntaxException
 import java.security.PrivateKey
 import java.security.PublicKey
 
 internal class PasskeyRegistrationInteractor(
-    private val passkeyCreationOptionsParser: PasskeyCreationOptionsParser,
+    private val passkeyCreationRequestChecker: PasskeyCreationRequestChecker,
     private val callerVerifier: CallerVerifier,
     private val ownServerMatcher: OwnServerMatcher,
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
@@ -100,13 +106,31 @@ internal class PasskeyRegistrationInteractor(
         requestJson: String,
         callerIdentity: CallerIdentity,
     ): PasskeyRegistrationResult =
-        when (val parsed = passkeyCreationOptionsParser.parse(requestJson, callerIdentity.caller)) {
-            is Parsed -> {
-                logPrfRequest(parsed.options)
-                register(parsed.options, callerIdentity)
+        when (val check = passkeyCreationRequestChecker.check(requestJson, callerIdentity.caller)) {
+            is Accepted -> {
+                logPrfRequest(check.options)
+                register(check.options, callerIdentity)
             }
+            is NotAccepted -> refusal(check)
+        }
+
+    fun requestRefusal(
+        requestJson: String,
+        callerIdentity: CallerIdentity,
+    ): PasskeyRegistrationResult? =
+        when (val check = passkeyCreationRequestChecker.check(requestJson, callerIdentity.caller)) {
+            is Accepted -> null
+            is NotAccepted -> refusal(check)
+        }
+
+    private fun refusal(check: NotAccepted): PasskeyRegistrationResult =
+        when (check) {
             RelyingPartyIdMissing -> {
                 Timber.w("[CredMan] Registration refused: the creation request names no relying party id")
+                Refused(RELYING_PARTY_NOT_ALLOWED)
+            }
+            RelyingPartyIdIsPublicSuffix -> {
+                Timber.w("[CredMan] Registration refused: the relying party id of the creation request is a public suffix")
                 Refused(RELYING_PARTY_NOT_ALLOWED)
             }
             Malformed -> {
@@ -157,7 +181,7 @@ internal class PasskeyRegistrationInteractor(
     private suspend fun isExcludedCredentialHeld(options: PasskeyCreationOptions): Boolean =
         options.excludedCredentialIds.isNotEmpty() &&
             passkeyCandidatesProvider
-                .passkeysMatching(PasskeyMatchCriteria(options.rpId.lowercase(), options.excludedCredentialIds))
+                .passkeysMatching(PasskeyMatchCriteria(options.rpId, options.excludedCredentialIds))
                 .isNotEmpty()
 
     private suspend fun canCreateAtRoot(): Boolean =
@@ -175,10 +199,9 @@ internal class PasskeyRegistrationInteractor(
         val credentialId = passkeyKeyMaterialGenerator.generateCredentialId()
         val credWithUv = passkeyKeyMaterialGenerator.generateHmacSeed()
         return try {
-            val storedRelyingPartyId = options.rpId.lowercase()
             val storedCredentialId = credentialId.toBase64Url()
-            val metadata = passkeyMetadata(options, storedRelyingPartyId, storedCredentialId)
-            val secret = passkeySecret(storedRelyingPartyId, storedCredentialId, keyPair.private, credWithUv)
+            val metadata = passkeyMetadata(options, caller, storedCredentialId)
+            val secret = passkeySecret(options.rpId, storedCredentialId, keyPair.private, credWithUv)
             Timber.d("[CredMan] Key material generated, creating the passkey resource")
             when (createResource(metadata, secret)) {
                 is Success -> registered(options, caller, credentialId, keyPair.public, credWithUv)
@@ -281,18 +304,56 @@ internal class PasskeyRegistrationInteractor(
 
     private fun passkeyMetadata(
         options: PasskeyCreationOptions,
-        storedRelyingPartyId: String,
+        caller: WebAuthnCaller,
         storedCredentialId: String,
     ): MetadataJsonModel =
         MetadataJsonModel.empty().apply {
-            name = options.rpName?.takeIf { it.isNotBlank() } ?: options.rpId
-            username = options.userName.orEmpty()
-            uris = listOf("$RELYING_PARTY_URI_SCHEME$storedRelyingPartyId")
-            rpId = storedRelyingPartyId
+            name = resourceName(options)
+            username = storedText(options.userName.orEmpty())
+            uris = listOf(passkeyUri(options, caller))
+            rpId = options.rpId
             credentialId = storedCredentialId
             userHandle = options.userHandle
             prfSupport = true
         }
+
+    private fun passkeyUri(
+        options: PasskeyCreationOptions,
+        caller: WebAuthnCaller,
+    ): String =
+        when (caller) {
+            is Browser -> pageOrigin(caller.origin) ?: relyingPartyUri(options)
+            is NativeApp -> relyingPartyUri(options)
+        }
+
+    private fun relyingPartyUri(options: PasskeyCreationOptions): String = "$RELYING_PARTY_URI_SCHEME${options.rpId}"
+
+    private fun pageOrigin(origin: String): String? {
+        val uri =
+            try {
+                URI(origin)
+            } catch (_: URISyntaxException) {
+                null
+            }
+        val scheme = uri?.scheme
+        val host = uri?.host
+        if (uri == null || scheme == null || host == null) {
+            Timber.w("[CredMan] The origin of the calling page has no host, the passkey uri is built from the relying party id")
+            return null
+        }
+        val port = if (uri.port == NO_PORT) "" else ":${uri.port}"
+        return "${scheme.lowercase()}://${host.lowercase()}$port"
+    }
+
+    private fun resourceName(options: PasskeyCreationOptions): String = storedText(options.rpName.orEmpty()).ifBlank { options.rpId }
+
+    private fun storedText(text: String): String {
+        val stored = text.cutAtGraphemeBoundary(STORED_TEXT_MAX_CODE_POINTS)
+        if (stored.length != text.length) {
+            Timber.d("[CredMan] A name of the creation request is longer than the stored limit, it is stored cut")
+        }
+        return stored
+    }
 
     private fun passkeySecret(
         storedRelyingPartyId: String,
@@ -322,5 +383,7 @@ internal class PasskeyRegistrationInteractor(
 
     private companion object {
         private const val RELYING_PARTY_URI_SCHEME = "https://"
+        private const val NO_PORT = -1
+        private const val STORED_TEXT_MAX_CODE_POINTS = 255
     }
 }

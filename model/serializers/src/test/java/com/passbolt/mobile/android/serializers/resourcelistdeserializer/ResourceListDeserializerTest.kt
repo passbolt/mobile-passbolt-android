@@ -1105,6 +1105,13 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(rpId = "\"example.com/login\""),
                 passkeyMetadata(rpId = "\"example.com:8443\""),
                 passkeyMetadata(rpId = "\"${"a".repeat(V5_PASSKEY_RP_ID_MAX_LENGTH + 1)}\""),
+                passkeyMetadata(rpId = "\"192.168.0.1\""),
+                passkeyMetadata(rpId = "\"example.com.\""),
+                passkeyMetadata(rpId = "\"-example.com\""),
+                passkeyMetadata(rpId = "\"example-.com\""),
+                passkeyMetadata(rpId = "\"example.c_m\""),
+                passkeyMetadata(rpId = "\"example.123\""),
+                passkeyMetadata(rpId = "\"${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH + 1)}.com\""),
                 passkeyMetadata(uris = """["${"a".repeat(V5_PASSKEY_URI_MAX_LENGTH + 1)}"]"""),
                 passkeyMetadata(uris = List(V5_PASSKEY_URIS_MAX_ITEMS + 1) { "\"https://example.com\"" }.joinToString(",", "[", "]")),
                 passkeyMetadata(credentialId = null),
@@ -1112,11 +1119,13 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH + 1)}\""),
                 passkeyMetadata(credentialId = "\"Y3JlZGVudGlhbC1pZC0wMQ==\""),
                 passkeyMetadata(credentialId = "\"Y3JlZGVudGlhbC1pZC0wM+/\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH)}\""),
                 passkeyMetadata(userHandle = null),
                 passkeyMetadata(userHandle = "null"),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH - 1)}\""),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH + 1)}\""),
                 passkeyMetadata(userHandle = "\"dXNlci1oYW5kbGU=\""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_UNDECODABLE_LENGTH)}\""),
                 passkeyMetadata(prfSupport = "\"true\""),
                 passkeyMetadata(prfSupport = "1"),
                 passkeyMetadata(prfSupport = "null"),
@@ -1182,14 +1191,22 @@ class ResourceListDeserializerTest : KoinTest {
                 passkeyMetadata(username = "\"\""),
                 passkeyMetadata(objectType = "\"PASSBOLT_RESOURCE_METADATA\""),
                 passkeyMetadata(rpId = "\"login.example.com\""),
+                passkeyMetadata(rpId = "\"localhost\""),
+                passkeyMetadata(rpId = "\"_dmarc.example.com\""),
+                passkeyMetadata(rpId = "\"xn--bcher-kva.example\""),
+                passkeyMetadata(rpId = "\"${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH)}.com\""),
                 passkeyMetadata(uris = null),
                 passkeyMetadata(uris = "null"),
                 passkeyMetadata(uris = "[]"),
                 passkeyMetadata(uris = """["http://example.com", "example.com/login"]"""),
                 passkeyMetadata(uris = """["${"a".repeat(V5_PASSKEY_URI_MAX_LENGTH)}"]"""),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH)}\""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH + 1)}\""),
+                passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MIN_LENGTH + 2)}\""),
                 passkeyMetadata(userHandle = "\"${"a".repeat(V5_PASSKEY_USER_HANDLE_MAX_LENGTH)}\""),
                 passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH)}\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 1)}\""),
+                passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 2)}\""),
                 passkeyMetadata(credentialId = "\"${"a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH)}\""),
                 passkeyMetadata(prfSupport = "true"),
                 passkeyMetadata(prfSupport = "false"),
@@ -1273,9 +1290,12 @@ class ResourceListDeserializerTest : KoinTest {
         const val V5_PASSKEY_URI_MAX_LENGTH = 1024
         const val V5_PASSKEY_URIS_MAX_ITEMS = 32
         const val V5_PASSKEY_RP_ID_MAX_LENGTH = 253
+        const val V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH = 63
         const val V5_PASSKEY_USER_HANDLE_MIN_LENGTH = 2
         const val V5_PASSKEY_USER_HANDLE_MAX_LENGTH = 86
+        const val V5_PASSKEY_USER_HANDLE_UNDECODABLE_LENGTH = 5
         const val V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH = 22
         const val V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH = 1364
+        const val V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH = 25
     }
 }

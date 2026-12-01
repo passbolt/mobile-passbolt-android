@@ -45,7 +45,7 @@ class RegistrationResponseBuilder(
     ): String {
         val authenticatorData =
             authenticatorDataEncoder.forRegistration(
-                rpId = options.rpId,
+                rpId = options.requestedRpId,
                 aaguid = aaguid,
                 credentialId = credentialId,
                 cosePublicKey = es256.coseEncodedPublicKey(publicKey),

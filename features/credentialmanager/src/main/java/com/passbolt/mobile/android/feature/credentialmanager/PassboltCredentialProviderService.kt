@@ -197,7 +197,7 @@ class PassboltCredentialProviderService :
             is BeginCreatePublicKeyCredentialRequest -> {
                 Timber.d("[CredMan] Begin create passkey request")
                 answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginCreateCredentialResponse()) {
-                    createEntryResponse(passkeyCreateEntry())
+                    createEntryResponse(passkeyCreateEntry(request))
                 }
             }
             is BeginCreatePasswordCredentialRequest -> {
@@ -213,10 +213,12 @@ class PassboltCredentialProviderService :
         }
     }
 
-    private suspend fun passkeyCreateEntry(): CreateEntry? =
-        passkeyBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->
+    private suspend fun passkeyCreateEntry(request: BeginCreatePublicKeyCredentialRequest): CreateEntry? {
+        val caller = request.callingAppInfo?.let(callerIdentityResolver::resolve)?.caller
+        return passkeyBeginPhaseResolver.createEntryAccountEmail(request.requestJson, caller)?.let { accountEmail ->
             passkeyEntriesBuilder.createEntry(accountEmail, systemBiometricPromptDataProvider.provide())
         }
+    }
 
     private suspend fun passwordCreateEntry(): CreateEntry? =
         passwordBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->

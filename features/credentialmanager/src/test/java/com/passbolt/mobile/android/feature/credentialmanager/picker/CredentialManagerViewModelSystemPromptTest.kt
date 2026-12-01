@@ -42,7 +42,9 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnFailure
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +161,27 @@ class CredentialManagerViewModelSystemPromptTest : KoinTest {
                 viewModel.onIntent(Initialize)
                 assertThat(awaitItem()).isEqualTo(NavigateToAuth(RefreshSession))
             }
-            verifyNoInteractions(get<PasskeyRegistrationInteractor>())
+            verify(get<PasskeyRegistrationInteractor>(), never()).register(any(), any())
+        }
+
+    @Test
+    fun `a creation request the checks refuse is not unlocked with the system prompt cipher, which is discarded`() =
+        runTest {
+            get<SystemBiometricUnlock>().stub {
+                on { unlock(any(), anyOrNull()) } doReturn true
+            }
+            get<PasskeyRegistrationInteractor>().stub {
+                on { requestRefusal(REQUEST_JSON, DEFAULT_CALLER_IDENTITY) } doReturn Refused(RELYING_PARTY_NOT_ALLOWED)
+            }
+            val viewModel: CredentialManagerViewModel = get { parametersOf(passkeyCreation(promptResult = mock())) }
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(Initialize)
+                assertThat(awaitItem()).isEqualTo(ReturnFailure(RELYING_PARTY_NOT_ALLOWED))
+            }
+            verify(get<SystemBiometricUnlock>(), never()).unlock(any(), anyOrNull())
+            verify(get<SystemBiometricUnlock>()).discardUnusedCipher()
+            verifyNoInteractions(get<BackendSessionResolver>())
         }
 
     @Test

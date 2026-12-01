@@ -25,6 +25,7 @@ package com.passbolt.mobile.android.core.webauthn
 
 data class PasskeyCreationOptions(
     val rpId: String,
+    val requestedRpId: String,
     val rpName: String?,
     val userHandle: String,
     val userName: String?,

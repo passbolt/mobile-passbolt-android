@@ -40,6 +40,7 @@ import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITHOUT_UV_BAS
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITH_UV_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITH_UV_HEX
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_D_HEX
+import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_PKCS8_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RP_ID
 import com.passbolt.mobile.android.core.webauthn.TestVectors.hmacCredentialsJson
 import com.passbolt.mobile.android.core.webauthn.TestVectors.passkeySecretJson
@@ -139,6 +140,26 @@ class PasskeySecretValidatorTest : KoinTest {
                 .that(validate(passkeySecretJson(hmacCredentials = hmacCredentialsJson(credWithoutUv = seed))))
                 .isEqualTo(Invalid(INVALID_HMAC_CREDENTIALS))
         }
+    }
+
+    @Test
+    fun `a base64url value with a line break makes the secret unusable`() {
+        listOf("$CREDENTIAL_ID_BASE64URL\n", "$CREDENTIAL_ID_BASE64URL\n$CREDENTIAL_ID_BASE64URL").forEach { credentialId ->
+            assertWithMessage("credential_id")
+                .that(validate(passkeySecretJson(credentialId = credentialId)))
+                .isEqualTo(Invalid(MALFORMED))
+        }
+        listOf("$RFC8152_PKCS8_BASE64URL\n", "$RFC8152_PKCS8_BASE64URL\n$RFC8152_PKCS8_BASE64URL").forEach { privateKey ->
+            assertWithMessage("private_key")
+                .that(validate(passkeySecretJson(privateKey = privateKey)))
+                .isEqualTo(Invalid(INVALID_PRIVATE_KEY))
+        }
+        assertWithMessage("cred_with_uv")
+            .that(validate(passkeySecretJson(hmacCredentials = hmacCredentialsJson(credWithUv = "$CRED_WITH_UV_BASE64URL\n"))))
+            .isEqualTo(Invalid(INVALID_HMAC_CREDENTIALS))
+        assertWithMessage("cred_without_uv")
+            .that(validate(passkeySecretJson(hmacCredentials = hmacCredentialsJson(credWithoutUv = "$CRED_WITHOUT_UV_BASE64URL\n"))))
+            .isEqualTo(Invalid(INVALID_HMAC_CREDENTIALS))
     }
 
     @Test

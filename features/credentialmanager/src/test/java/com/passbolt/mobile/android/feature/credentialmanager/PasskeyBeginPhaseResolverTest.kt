@@ -32,6 +32,8 @@ import com.passbolt.mobile.android.core.webauthn.PasskeyMatchCriteriaParser
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDataUseCase
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
 import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyTypeOfferedUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
@@ -48,9 +50,11 @@ import org.koin.test.KoinTest
 import org.koin.test.KoinTestRule
 import org.koin.test.inject
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 import java.time.ZonedDateTime
@@ -68,6 +72,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
                     single { mock<PasskeyMatchCriteriaParser>() }
                     single { mock<OwnServerMatcher>() }
                     single { mock<PasskeyCandidatesProvider>() }
+                    single { mock<PasskeyCreationRequestChecker>() }
                     singleOf(::PasskeyBeginPhaseResolver)
                 },
             )
@@ -79,6 +84,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
     private val passkeyMatchCriteriaParser: PasskeyMatchCriteriaParser by inject()
     private val ownServerMatcher: OwnServerMatcher by inject()
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider by inject()
+    private val passkeyCreationRequestChecker: PasskeyCreationRequestChecker by inject()
     private val resolver: PasskeyBeginPhaseResolver by inject()
 
     @Before
@@ -88,6 +94,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData(email = ACCOUNT_EMAIL))
         wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
         whenever(ownServerMatcher.matches(any())).thenReturn(false)
+        whenever(passkeyCreationRequestChecker.check(any(), any())).thenReturn(Accepted(mock()))
     }
 
     @Test
@@ -97,8 +104,9 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
                 .thenReturn(IsPasskeyTypeOfferedUseCase.Output(isOffered = false))
 
             assertThat(resolver.passkeyEntries(listOf(OPTION_A), CALLER)).isEmpty()
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
             verify(passkeyCandidatesProvider, never()).passkeysMatching(any())
+            verifyNoInteractions(passkeyCreationRequestChecker)
         }
 
     @Test
@@ -181,8 +189,31 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
     @Test
     fun `the create entry is labelled with the selected account's email when creation is allowed at the root`() =
         runTest {
-            assertThat(resolver.createEntryAccountEmail()).isEqualTo(ACCOUNT_EMAIL)
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isEqualTo(ACCOUNT_EMAIL)
+            verify(passkeyCreationRequestChecker).check(CREATION_REQUEST, CALLER)
             verify(resourceAccessInteractor).canCreateV5Resource(null)
+        }
+
+    @Test
+    fun `no create entry for a creation request the checks do not accept, and the root permission is not consulted`() =
+        runTest {
+            listOf(
+                RelyingPartyIdIsPublicSuffix,
+                PasskeyCreationRequestCheck.Malformed,
+                PasskeyCreationRequestCheck.RelyingPartyIdMissing,
+            ).forEach { check ->
+                whenever(passkeyCreationRequestChecker.check(any(), any())).thenReturn(check)
+
+                assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
+            }
+            verify(resourceAccessInteractor, never()).canCreateV5Resource(anyOrNull())
+        }
+
+    @Test
+    fun `a caller that is not known gets the create entry, its request is checked once the entry is picked`() =
+        runTest {
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, null)).isEqualTo(ACCOUNT_EMAIL)
+            verifyNoInteractions(passkeyCreationRequestChecker)
         }
 
     @Test
@@ -190,7 +221,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         runTest {
             whenever(resourceAccessInteractor.canCreateV5Resource(null)).thenReturn(false)
 
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
         }
 
     @Test
@@ -198,7 +229,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         runTest {
             whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData(email = null))
 
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
         }
 
     private fun accountData(email: String?) =
@@ -239,6 +270,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
 
     private companion object {
         private const val ACCOUNT_EMAIL = "ada@passbolt.com"
+        private const val CREATION_REQUEST = """{"rp":{"id":"example.com"},"user":{"id":"dXNlci0x"},"challenge":"AAECAw"}"""
         private const val CREDENTIAL_A = "Y3JlZGVudGlhbC1h"
         private const val CREDENTIAL_B = "Y3JlZGVudGlhbC1i"
         private val OPTION_A = PasskeyGetOption("option-a", """{"rpId":"example.com"}""")
