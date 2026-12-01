@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">アカウントが存在しません</string>
     <string name="dialog_account_does_not_exist_subtitle">アカウントは削除または停止されています。</string>
     <string name="dialog_account_does_not_exist_connect_account">既存のアカウントに接続</string>
-    <string name="dialog_mfa_mfa">多要素認証</string>
     <string name="dialog_mfa_yubikey_otp">YubiKeyワンタイムパスワード</string>
     <string name="dialog_mfa_duo">Duo多要素認証</string>
     <string name="dialog_mfa_scan_youbikey">YubiKeyをスキャンしてください</string>

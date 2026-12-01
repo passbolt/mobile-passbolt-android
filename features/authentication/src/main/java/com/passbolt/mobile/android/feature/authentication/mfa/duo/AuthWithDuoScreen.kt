@@ -115,12 +115,14 @@ internal fun AuthWithDuoScreen(
 }
 
 @Composable
-private fun AuthWithDuoScreen(
+fun AuthWithDuoScreen(
     state: AuthWithDuoState,
     onIntent: (AuthWithDuoIntent) -> Unit,
     snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
+        modifier = modifier,
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -159,13 +161,6 @@ private fun AuthWithDuoScreen(
                     contentDescription = null,
                 )
             }
-
-            Text(
-                text = stringResource(LocalizationR.string.dialog_mfa_mfa),
-                style = MaterialTheme.typography.titleSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             Spacer(modifier = Modifier.height(24.dp))
 

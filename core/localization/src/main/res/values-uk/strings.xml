@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Облікового запису не існує</string>
     <string name="dialog_account_does_not_exist_subtitle">Обліковий запис було видалено або призупинено.</string>
     <string name="dialog_account_does_not_exist_connect_account">Під\'єднатися до наявного облікового запису</string>
-    <string name="dialog_mfa_mfa">Багатофакторна автентифікація</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">MFA за допомогою Duo</string>
     <string name="dialog_mfa_scan_youbikey">Скануйте свій YubiKey</string>

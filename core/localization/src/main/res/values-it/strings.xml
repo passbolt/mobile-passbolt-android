@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">L\'account non esiste</string>
     <string name="dialog_account_does_not_exist_subtitle">L\'account è stato eliminato o sospeso.</string>
     <string name="dialog_account_does_not_exist_connect_account">Connetti a un account esistente</string>
-    <string name="dialog_mfa_mfa">Autenticazione Multi-Fattore</string>
     <string name="dialog_mfa_yubikey_otp">OTP YubiKey</string>
     <string name="dialog_mfa_duo">Autenticazione multi-fattore</string>
     <string name="dialog_mfa_scan_youbikey">Scansiona la tua YubiKey</string>

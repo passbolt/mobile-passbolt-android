@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">账户不存在</string>
     <string name="dialog_account_does_not_exist_subtitle">该账户已被删除或暂停。</string>
     <string name="dialog_account_does_not_exist_connect_account">连接到一个现有账户</string>
-    <string name="dialog_mfa_mfa">多重身份验证</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey(USB设备) OTP</string>
     <string name="dialog_mfa_duo">Duo 多重身份验证</string>
     <string name="dialog_mfa_scan_youbikey">扫描您的 YubiKey USB设备</string>

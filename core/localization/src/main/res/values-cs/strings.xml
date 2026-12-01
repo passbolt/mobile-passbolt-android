@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Účet neexistuje</string>
     <string name="dialog_account_does_not_exist_subtitle">Účet byl smazán nebo pozastaven.</string>
     <string name="dialog_account_does_not_exist_connect_account">Připojit k existujícímu účtu</string>
-    <string name="dialog_mfa_mfa">Vícefaktorové ověření</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Duo multi-faktorové ověření</string>
     <string name="dialog_mfa_scan_youbikey">Použijte svůj YubiKey</string>

@@ -169,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Учетная запись не существует</string>
     <string name="dialog_account_does_not_exist_subtitle">Учетная запись была удалена или приостановлена.</string>
     <string name="dialog_account_does_not_exist_connect_account">Подключиться к существующей учетной записи</string>
-    <string name="dialog_mfa_mfa">Мультифакторная аутентификация</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Многофакторная аутентификация Duo</string>
     <string name="dialog_mfa_scan_youbikey">Сканируйте ваш YubiKey</string>
