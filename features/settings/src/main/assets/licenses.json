@@ -226,7 +226,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-camera2",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera2",
     "spdxLicenses": [
       {
@@ -242,7 +242,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-camera2-pipe",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera2 Pipe",
     "spdxLicenses": [
       {
@@ -257,8 +257,24 @@
   },
   {
     "groupId": "androidx.camera",
+    "artifactId": "camera-common",
+    "version": "1.7.0",
+    "name": "androidx.camera:camera-common",
+    "spdxLicenses": [
+      {
+        "identifier": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      }
+    ],
+    "scm": {
+      "url": "https://cs.android.com/androidx/platform/frameworks/support"
+    }
+  },
+  {
+    "groupId": "androidx.camera",
     "artifactId": "camera-core",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera Core",
     "spdxLicenses": [
       {
@@ -279,7 +295,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-lifecycle",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera Lifecycle",
     "spdxLicenses": [
       {
@@ -295,7 +311,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-mlkit-vision",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera MLKit Vision",
     "spdxLicenses": [
       {
@@ -311,7 +327,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-video",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera Video",
     "spdxLicenses": [
       {
@@ -327,7 +343,7 @@
   {
     "groupId": "androidx.camera",
     "artifactId": "camera-view",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera View",
     "spdxLicenses": [
       {
@@ -343,7 +359,7 @@
   {
     "groupId": "androidx.camera.featurecombinationquery",
     "artifactId": "featurecombinationquery",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "name": "Camera Feature Combination Query",
     "spdxLicenses": [
       {
@@ -1221,6 +1237,22 @@
     }
   },
   {
+    "groupId": "androidx.credentials",
+    "artifactId": "credentials",
+    "version": "1.6.0",
+    "name": "Credentials",
+    "spdxLicenses": [
+      {
+        "identifier": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      }
+    ],
+    "scm": {
+      "url": "https://cs.android.com/androidx/platform/frameworks/support"
+    }
+  },
+  {
     "groupId": "androidx.cursoradapter",
     "artifactId": "cursoradapter",
     "version": "1.0.0",
@@ -1271,7 +1303,7 @@
   {
     "groupId": "androidx.databinding",
     "artifactId": "viewbinding",
-    "version": "9.5.1",
+    "version": "9.5.2",
     "spdxLicenses": [
       {
         "identifier": "Apache-2.0",
@@ -1555,7 +1587,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-common",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle-Common",
     "spdxLicenses": [
       {
@@ -1571,7 +1603,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-common-java8",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle-Common for Java 8",
     "spdxLicenses": [
       {
@@ -1587,7 +1619,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-common-jvm",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle-Common",
     "spdxLicenses": [
       {
@@ -1603,7 +1635,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-livedata",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle LiveData",
     "spdxLicenses": [
       {
@@ -1619,7 +1651,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-livedata-core",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle LiveData Core",
     "spdxLicenses": [
       {
@@ -1635,7 +1667,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-livedata-core-ktx",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "LiveData Core Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1651,7 +1683,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-livedata-ktx",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "LiveData Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1667,7 +1699,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-process",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Process",
     "spdxLicenses": [
       {
@@ -1683,7 +1715,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Runtime",
     "spdxLicenses": [
       {
@@ -1699,7 +1731,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Runtime",
     "spdxLicenses": [
       {
@@ -1715,7 +1747,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime-compose",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Runtime Compose",
     "spdxLicenses": [
       {
@@ -1731,7 +1763,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime-compose-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Runtime Compose",
     "spdxLicenses": [
       {
@@ -1747,7 +1779,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime-ktx",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1763,7 +1795,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-runtime-ktx-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1779,7 +1811,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-service",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle Service",
     "spdxLicenses": [
       {
@@ -1795,7 +1827,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel",
     "spdxLicenses": [
       {
@@ -1811,7 +1843,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel",
     "spdxLicenses": [
       {
@@ -1827,7 +1859,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-compose",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel Compose",
     "spdxLicenses": [
       {
@@ -1843,7 +1875,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-compose-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel Compose",
     "spdxLicenses": [
       {
@@ -1859,7 +1891,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-ktx",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel Kotlin Extensions",
     "spdxLicenses": [
       {
@@ -1875,7 +1907,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-navigation3",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Androidx Lifecycle Navigation3 ViewModel",
     "spdxLicenses": [
       {
@@ -1891,7 +1923,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-navigation3-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Androidx Lifecycle Navigation3 ViewModel",
     "spdxLicenses": [
       {
@@ -1907,7 +1939,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-savedstate",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel with SavedState",
     "spdxLicenses": [
       {
@@ -1923,7 +1955,7 @@
   {
     "groupId": "androidx.lifecycle",
     "artifactId": "lifecycle-viewmodel-savedstate-android",
-    "version": "2.11.0",
+    "version": "2.11.1",
     "name": "Lifecycle ViewModel with SavedState",
     "spdxLicenses": [
       {
@@ -2003,7 +2035,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-runtime",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "name": "Androidx Navigation 3 Runtime",
     "spdxLicenses": [
       {
@@ -2019,7 +2051,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-runtime-android",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "name": "Androidx Navigation 3 Runtime",
     "spdxLicenses": [
       {
@@ -2035,7 +2067,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-ui",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "name": "Androidx Navigation 3 UI",
     "spdxLicenses": [
       {
@@ -2051,7 +2083,7 @@
   {
     "groupId": "androidx.navigation3",
     "artifactId": "navigation3-ui-android",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "name": "Androidx Navigation 3 UI",
     "spdxLicenses": [
       {
@@ -4966,6 +4998,38 @@
     ],
     "scm": {
       "url": "https://github.com/Kotlin/kotlinx.coroutines"
+    }
+  },
+  {
+    "groupId": "org.jetbrains.kotlinx",
+    "artifactId": "kotlinx-serialization-cbor",
+    "version": "1.13.0",
+    "name": "kotlinx-serialization-cbor",
+    "spdxLicenses": [
+      {
+        "identifier": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      }
+    ],
+    "scm": {
+      "url": "https://github.com/Kotlin/kotlinx.serialization"
+    }
+  },
+  {
+    "groupId": "org.jetbrains.kotlinx",
+    "artifactId": "kotlinx-serialization-cbor-jvm",
+    "version": "1.13.0",
+    "name": "kotlinx-serialization-cbor",
+    "spdxLicenses": [
+      {
+        "identifier": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      }
+    ],
+    "scm": {
+      "url": "https://github.com/Kotlin/kotlinx.serialization"
     }
   },
   {

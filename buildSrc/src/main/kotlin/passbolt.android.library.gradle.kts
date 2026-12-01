@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.dsl.ManagedVirtualDevice
 
 plugins {
     id("com.android.library")
@@ -33,6 +34,7 @@ extensions.configure<LibraryExtension> {
                     device = "Pixel 5"
                     apiLevel = androidConfig.targetSdk
                     systemImageSource = "google"
+                    pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_16KB_PAGES
                 }
             }
         }
