@@ -38,6 +38,7 @@ import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchCont
 import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCache
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
+import com.passbolt.mobile.android.domain.metadata.interactor.MetadataPrivateKeysHelperInteractor
 import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.Ready
 import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
@@ -112,6 +113,7 @@ internal val testModule =
         single { mock<PasskeyAssertionSigner>() }
         single { mock<PasswordSelectionInteractor>() }
         single { mock<PasswordSaveInteractor>() }
+        single { mock<MetadataPrivateKeysHelperInteractor>() }
         single { mock<SystemBiometricUnlock>() }
         single { mock<PassphraseMemoryCache>() }
         single { mock<BackendSessionResolver>() }
@@ -127,6 +129,7 @@ internal val testModule =
                 passkeyAssertionSigner = get(),
                 passwordSelectionInteractor = get(),
                 passwordSaveInteractor = get(),
+                metadataPrivateKeysHelperInteractor = get(),
                 systemBiometricUnlock = get(),
                 passphraseMemoryCache = get(),
                 backendSessionResolver = get(),

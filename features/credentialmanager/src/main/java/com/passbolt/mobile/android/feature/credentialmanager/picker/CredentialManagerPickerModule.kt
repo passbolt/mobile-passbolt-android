@@ -56,6 +56,7 @@ internal fun Module.credentialManagerPickerModule() {
             passkeyAssertionSigner = get(),
             passwordSelectionInteractor = get(),
             passwordSaveInteractor = get(),
+            metadataPrivateKeysHelperInteractor = get(),
             systemBiometricUnlock = get(),
             passphraseMemoryCache = get(),
             backendSessionResolver = get(),

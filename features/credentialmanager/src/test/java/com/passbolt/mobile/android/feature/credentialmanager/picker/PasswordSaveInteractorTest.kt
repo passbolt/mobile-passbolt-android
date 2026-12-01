@@ -49,6 +49,8 @@ import com.passbolt.mobile.android.domain.resources.usecase.GetDefaultCreateCont
 import com.passbolt.mobile.android.domain.secrets.model.SecretJsonModel
 import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordFailure.PASSWORD_SAVE_FAILED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveDeletedMetadataKey
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveMetadataKeyToTrust
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveRefused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.SaveTypeNoLongerOffered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSaveResult.Saved
@@ -60,6 +62,8 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.ui.LeadingContentType
 import com.passbolt.mobile.android.ui.MetadataJsonModel
 import com.passbolt.mobile.android.ui.MetadataTypeModel
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -76,7 +80,7 @@ import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
-import org.mockito.kotlin.wheneverBlocking
+import org.mockito.kotlin.whenever
 
 class PasswordSaveInteractorTest : KoinTest {
     @get:Rule
@@ -99,7 +103,7 @@ class PasswordSaveInteractorTest : KoinTest {
 
     @Before
     fun setUp() {
-        wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(true)
+        whenever { resourceAccessInteractor.canCreateResource(null) }.thenReturn(true)
         stubDefaultType(CreationContentType(V5Default, MetadataTypeModel.V5))
         stubCreationResult(Success(RESOURCE_ID, HOST))
     }
@@ -107,7 +111,7 @@ class PasswordSaveInteractorTest : KoinTest {
     @Test
     fun `creation not allowed at the root is refused before the default type is read or anything is created`() =
         runTest {
-            wheneverBlocking { resourceAccessInteractor.canCreateResource(null) }.thenReturn(false)
+            whenever { resourceAccessInteractor.canCreateResource(null) }.thenReturn(false)
 
             assertThat(interactor.save(USER_NAME, PASSWORD, BROWSER)).isEqualTo(SaveRefused(PASSWORD_SAVE_FAILED))
 
@@ -207,13 +211,31 @@ class PasswordSaveInteractorTest : KoinTest {
         }
 
     @Test
-    fun `every creation outcome but success and a withdrawn type is a save failure`() =
+    fun `every failed creation outcome is a save failure`() =
         runTest {
             creationFailures().forEach { failure ->
                 stubCreationResult(failure)
 
                 assertThat(interactor.save(USER_NAME, PASSWORD, BROWSER)).isEqualTo(SaveRefused(PASSWORD_SAVE_FAILED))
             }
+        }
+
+    @Test
+    fun `a changed metadata key is reported with the key to trust`() =
+        runTest {
+            val keyToTrust = mock<NewMetadataKeyToTrustModel>()
+            stubCreationResult(MetadataKeyModified(keyToTrust))
+
+            assertThat(interactor.save(USER_NAME, PASSWORD, BROWSER)).isEqualTo(SaveMetadataKeyToTrust(keyToTrust))
+        }
+
+    @Test
+    fun `a deleted trusted metadata key is reported with the deleted key`() =
+        runTest {
+            val deletedKey = TrustedKeyDeletedModel(keyFingerprint = "fingerprint", signedUsername = "ada@passbolt.com", signedName = "Ada")
+            stubCreationResult(MetadataKeyDeleted(deletedKey))
+
+            assertThat(interactor.save(USER_NAME, PASSWORD, BROWSER)).isEqualTo(SaveDeletedMetadataKey(deletedKey))
         }
 
     @Test
@@ -225,11 +247,11 @@ class PasswordSaveInteractorTest : KoinTest {
         }
 
     private fun stubDefaultType(output: GetDefaultCreateContentTypeUseCase.Output) {
-        wheneverBlocking { getDefaultCreateContentTypeUseCase.execute(any()) }.thenReturn(output)
+        whenever { getDefaultCreateContentTypeUseCase.execute(any()) }.thenReturn(output)
     }
 
     private fun stubCreationResult(result: ResourceCreateActionResult) {
-        wheneverBlocking { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
+        whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
             .thenReturn(flowOf(result))
     }
 
@@ -258,8 +280,6 @@ class PasswordSaveInteractorTest : KoinTest {
             SimulateShareFailure("simulate"),
             PermissionsDrifted,
             MetadataKeyVerificationFailure,
-            MetadataKeyModified(mock()),
-            MetadataKeyDeleted(mock()),
         )
 
     private companion object {

@@ -23,6 +23,8 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+
 internal sealed interface CredentialManagerIntent {
     data object Initialize : CredentialManagerIntent
 
@@ -31,4 +33,12 @@ internal sealed interface CredentialManagerIntent {
     data object AuthenticationDismissed : CredentialManagerIntent
 
     data object MfaClosed : CredentialManagerIntent
+
+    data class TrustNewMetadataKey(
+        val model: NewMetadataKeyToTrustModel,
+    ) : CredentialManagerIntent
+
+    data object TrustedMetadataKeyDeleted : CredentialManagerIntent
+
+    data object DismissMetadataKeyDialog : CredentialManagerIntent
 }

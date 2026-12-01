@@ -23,11 +23,22 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
+
 internal sealed interface PasswordSaveResult {
     data object Saved : PasswordSaveResult
 
     data class SaveRefused(
         val failure: PasswordFailure,
+    ) : PasswordSaveResult
+
+    data class SaveMetadataKeyToTrust(
+        val keyToTrust: NewMetadataKeyToTrustModel,
+    ) : PasswordSaveResult
+
+    data class SaveDeletedMetadataKey(
+        val deletedKey: TrustedKeyDeletedModel,
     ) : PasswordSaveResult
 
     data object SaveTypeNoLongerOffered : PasswordSaveResult

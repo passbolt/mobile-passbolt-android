@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":localization"))
     implementation(project(":resourcetypes-domain"))
     implementation(project(":metadata-domain"))
+    implementation(project(":metadatakeytrust"))
     implementation(project(":supportedresourcetypes"))
     implementation(project(":common"))
     implementation(project(":supportedresourcetypes"))

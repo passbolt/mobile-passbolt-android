@@ -87,7 +87,7 @@ internal class PasskeyRegistrationPrfTest : PasskeyRegistrationInteractorTestSet
         runTest {
             val evaluator = mock<PasskeyPrfEvaluator>()
 
-            (creationFailures() + CannotCreateWithCurrentConfig).forEach { failure ->
+            (creationFailures() + metadataKeyReviews() + CannotCreateWithCurrentConfig).forEach { failure ->
                 whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
                     .thenReturn(flowOf(failure))
 

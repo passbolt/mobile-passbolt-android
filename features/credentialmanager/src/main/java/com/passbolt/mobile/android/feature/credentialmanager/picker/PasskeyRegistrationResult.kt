@@ -23,6 +23,9 @@
 
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
+import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
+import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
+
 internal sealed interface PasskeyRegistrationResult {
     data class Registered(
         val responseJson: String,
@@ -30,6 +33,14 @@ internal sealed interface PasskeyRegistrationResult {
 
     data class Refused(
         val failure: PasskeyFailure,
+    ) : PasskeyRegistrationResult
+
+    data class MetadataKeyToTrust(
+        val keyToTrust: NewMetadataKeyToTrustModel,
+    ) : PasskeyRegistrationResult
+
+    data class DeletedMetadataKey(
+        val deletedKey: TrustedKeyDeletedModel,
     ) : PasskeyRegistrationResult
 
     data object MalformedRequest : PasskeyRegistrationResult
