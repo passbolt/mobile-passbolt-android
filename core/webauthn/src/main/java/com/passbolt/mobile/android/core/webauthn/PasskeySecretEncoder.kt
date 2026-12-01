@@ -25,6 +25,7 @@ package com.passbolt.mobile.android.core.webauthn
 
 import com.passbolt.mobile.android.core.webauthn.dto.PasskeyHmacCredentialsDto
 import com.passbolt.mobile.android.core.webauthn.dto.PasskeySecretDto
+import com.passbolt.mobile.android.core.webauthn.dto.PasskeySecretPasskeyDto
 import kotlinx.serialization.json.Json
 
 class PasskeySecretEncoder(
@@ -36,15 +37,20 @@ class PasskeySecretEncoder(
             PasskeySecretDto(
                 objectType = PasskeySecret.OBJECT_TYPE,
                 resourceTypeSlug = PasskeySecret.RESOURCE_TYPE_SLUG,
-                rpId = secret.rpId,
-                credentialId = secret.credentialId,
-                algorithm = Es256.COSE_ALGORITHM,
-                privateKey = secret.pkcs8PrivateKey.toBase64Url(),
-                hmacCredentials =
-                    PasskeyHmacCredentialsDto(
-                        algorithm = PasskeyHmacCredentials.HMAC_SHA256,
-                        credWithUv = secret.credWithUv.toBase64Url(),
-                        credWithoutUv = secret.credWithoutUv.toBase64Url(),
+                username = secret.username,
+                passkey =
+                    PasskeySecretPasskeyDto(
+                        rpId = secret.rpId,
+                        credentialId = secret.credentialId,
+                        algorithm = Es256.COSE_ALGORITHM,
+                        privateKey = secret.pkcs8PrivateKey.toBase64Url(),
+                        userDisplayName = secret.userDisplayName,
+                        hmacCredentials =
+                            PasskeyHmacCredentialsDto(
+                                algorithm = PasskeyHmacCredentials.HMAC_SHA256,
+                                credWithUv = secret.credWithUv.toBase64Url(),
+                                credWithoutUv = secret.credWithoutUv.toBase64Url(),
+                            ),
                     ),
             ),
         )

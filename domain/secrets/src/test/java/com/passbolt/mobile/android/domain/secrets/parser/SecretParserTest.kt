@@ -288,14 +288,18 @@ class SecretParserTest : KoinTest {
                 {
                     "object_type": "PASSBOLT_SECRET_DATA",
                     "resource_type_slug": "v5-passkey",
-                    "rp_id": "example.com",
-                    "credential_id": "$PASSKEY_CREDENTIAL_ID",
-                    "algorithm": -7,
-                    "private_key": "$PASSKEY_PRIVATE_KEY",
-                    "hmac_credentials": {
-                        "algorithm": "hmac-sha256",
-                        "cred_with_uv": "$PASSKEY_HMAC_SEED",
-                        "cred_without_uv": "$PASSKEY_HMAC_SEED"
+                    "username": "ada@example.com",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "$PASSKEY_CREDENTIAL_ID",
+                        "algorithm": -7,
+                        "private_key": "$PASSKEY_PRIVATE_KEY",
+                        "user_display_name": "Ada Lovelace",
+                        "hmac_credentials": {
+                            "algorithm": "hmac-sha256",
+                            "cred_with_uv": "$PASSKEY_HMAC_SEED",
+                            "cred_without_uv": "$PASSKEY_HMAC_SEED"
+                        }
                     }
                 }
                 """.trimIndent()
@@ -304,9 +308,9 @@ class SecretParserTest : KoinTest {
 
             assertThat(secretResult).isInstanceOf(DecryptedSecretOrError.DecryptedSecret::class.java)
             val parsedSecret = (secretResult as DecryptedSecretOrError.DecryptedSecret).secret
-            assertThat(parsedSecret.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
-            assertThat(parsedSecret.rpId).isEqualTo("example.com")
-            assertThat(parsedSecret.credentialId).isEqualTo(PASSKEY_CREDENTIAL_ID)
+            assertThat(parsedSecret.passkey?.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
+            assertThat(parsedSecret.passkey?.rpId).isEqualTo("example.com")
+            assertThat(parsedSecret.passkey?.credentialId).isEqualTo(PASSKEY_CREDENTIAL_ID)
             assertThat(parsedSecret.json).isEqualTo(secret)
         }
 
@@ -318,10 +322,13 @@ class SecretParserTest : KoinTest {
                 {
                     "object_type": "PASSBOLT_SECRET_DATA",
                     "resource_type_slug": "v5-passkey",
-                    "rp_id": "example.com",
-                    "credential_id": "$PASSKEY_CREDENTIAL_ID",
-                    "algorithm": -7,
-                    "private_key": "$PASSKEY_PRIVATE_KEY"
+                    "username": "",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "$PASSKEY_CREDENTIAL_ID",
+                        "algorithm": -7,
+                        "private_key": "$PASSKEY_PRIVATE_KEY"
+                    }
                 }
                 """.trimIndent()
 
@@ -329,20 +336,18 @@ class SecretParserTest : KoinTest {
 
             assertThat(secretResult).isInstanceOf(DecryptedSecretOrError.DecryptedSecret::class.java)
             val parsedSecret = (secretResult as DecryptedSecretOrError.DecryptedSecret).secret
-            assertThat(parsedSecret.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
+            assertThat(parsedSecret.passkey?.privateKey).isEqualTo(PASSKEY_PRIVATE_KEY)
         }
 
     @Test
-    fun `passkey secret in the structure used before the shared schema should not parse`() =
+    fun `passkey secret without the passkey member should not parse`() =
         runTest {
             val secret =
                 """
                 {
                     "object_type": "PASSBOLT_SECRET_DATA",
-                    "private_key": "$PASSKEY_PRIVATE_KEY",
-                    "algorithm": "ES256",
-                    "rp_id": "example.com",
-                    "credential_id": "$PASSKEY_CREDENTIAL_ID"
+                    "resource_type_slug": "v5-passkey",
+                    "username": "ada@example.com"
                 }
                 """.trimIndent()
 

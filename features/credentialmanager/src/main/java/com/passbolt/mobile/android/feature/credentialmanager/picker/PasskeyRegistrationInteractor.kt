@@ -83,6 +83,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegis
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
+import com.passbolt.mobile.android.ui.MetadataPasskeyModel
 import kotlinx.coroutines.flow.single
 import timber.log.Timber
 import java.net.URI
@@ -200,8 +201,9 @@ internal class PasskeyRegistrationInteractor(
         val credWithUv = passkeyKeyMaterialGenerator.generateHmacSeed()
         return try {
             val storedCredentialId = credentialId.toBase64Url()
-            val metadata = passkeyMetadata(options, caller, storedCredentialId)
-            val secret = passkeySecret(options.rpId, storedCredentialId, keyPair.private, credWithUv)
+            val storedUsername = storedText(options.userName.orEmpty())
+            val metadata = passkeyMetadata(options, caller, storedCredentialId, storedUsername)
+            val secret = passkeySecret(options, storedCredentialId, storedUsername, keyPair.private, credWithUv)
             Timber.d("[CredMan] Key material generated, creating the passkey resource")
             when (createResource(metadata, secret)) {
                 is Success -> registered(options, caller, credentialId, keyPair.public, credWithUv)
@@ -306,15 +308,19 @@ internal class PasskeyRegistrationInteractor(
         options: PasskeyCreationOptions,
         caller: WebAuthnCaller,
         storedCredentialId: String,
+        storedUsername: String,
     ): MetadataJsonModel =
         MetadataJsonModel.empty().apply {
             name = resourceName(options)
-            username = storedText(options.userName.orEmpty())
+            username = storedUsername
             uris = listOf(passkeyUri(options, caller))
-            rpId = options.rpId
-            credentialId = storedCredentialId
-            userHandle = options.userHandle
-            prfSupport = true
+            passkey =
+                MetadataPasskeyModel(
+                    rpId = options.rpId,
+                    credentialId = storedCredentialId,
+                    userHandle = options.userHandle,
+                    prfSupport = true,
+                )
         }
 
     private fun passkeyUri(
@@ -355,9 +361,13 @@ internal class PasskeyRegistrationInteractor(
         return stored
     }
 
+    private fun storedDisplayNameOrNull(options: PasskeyCreationOptions): String? =
+        options.userDisplayName?.ifEmpty { null }?.let(::storedText)
+
     private fun passkeySecret(
-        storedRelyingPartyId: String,
+        options: PasskeyCreationOptions,
         storedCredentialId: String,
+        storedUsername: String,
         privateKey: PrivateKey,
         credWithUv: ByteArray,
     ): SecretJsonModel {
@@ -367,8 +377,10 @@ internal class PasskeyRegistrationInteractor(
             SecretJsonModel(
                 passkeySecretEncoder.encode(
                     NewPasskeySecret(
-                        rpId = storedRelyingPartyId,
+                        username = storedUsername,
+                        rpId = options.rpId,
                         credentialId = storedCredentialId,
+                        userDisplayName = storedDisplayNameOrNull(options),
                         pkcs8PrivateKey = pkcs8PrivateKey,
                         credWithUv = credWithUv,
                         credWithoutUv = credWithoutUv,

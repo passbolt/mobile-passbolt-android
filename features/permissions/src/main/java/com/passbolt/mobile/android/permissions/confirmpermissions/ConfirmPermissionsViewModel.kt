@@ -177,7 +177,10 @@ class ConfirmPermissionsViewModel(
                     updateViewState {
                         copy(
                             showPasskeyShareWarning = true,
-                            passkeyRelyingPartyId = resource.metadataJsonModel.rpId.orEmpty(),
+                            passkeyRelyingPartyId =
+                                resource.metadataJsonModel.passkey
+                                    ?.rpId
+                                    .orEmpty(),
                         )
                     }
                 }

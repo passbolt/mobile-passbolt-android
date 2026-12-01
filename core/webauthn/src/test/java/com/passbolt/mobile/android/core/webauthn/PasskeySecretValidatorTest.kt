@@ -34,6 +34,7 @@ import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.MALFORMED
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.RELYING_PARTY_ID_MISMATCH
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.UNSUPPORTED_ALGORITHM
+import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Reason.USERNAME_MISMATCH
 import com.passbolt.mobile.android.core.webauthn.PasskeySecretValidation.Valid
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CREDENTIAL_ID_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITHOUT_UV_BASE64URL
@@ -42,6 +43,7 @@ import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITH_UV_HEX
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_D_HEX
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_PKCS8_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RP_ID
+import com.passbolt.mobile.android.core.webauthn.TestVectors.USER_NAME
 import com.passbolt.mobile.android.core.webauthn.TestVectors.hmacCredentialsJson
 import com.passbolt.mobile.android.core.webauthn.TestVectors.passkeySecretJson
 import org.junit.Rule
@@ -105,7 +107,7 @@ class PasskeySecretValidatorTest : KoinTest {
     @Test
     fun `hmac credentials given as null are malformed`() {
         val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
-        secret.add("hmac_credentials", JsonNull.INSTANCE)
+        secret["passkey"].asJsonObject.add("hmac_credentials", JsonNull.INSTANCE)
 
         assertThat(validate(secret.toString())).isEqualTo(Invalid(MALFORMED))
     }
@@ -165,7 +167,8 @@ class PasskeySecretValidatorTest : KoinTest {
     @Test
     fun `credential ids are compared after base64url normalisation`() {
         assertThat(validate(passkeySecretJson(credentialId = "$CREDENTIAL_ID_BASE64URL="))).isInstanceOf(Valid::class.java)
-        assertThat(validator.validate(passkeySecretJson(), RP_ID, "$CREDENTIAL_ID_BASE64URL=")).isInstanceOf(Valid::class.java)
+        assertThat(validator.validate(passkeySecretJson(), USER_NAME, RP_ID, "$CREDENTIAL_ID_BASE64URL="))
+            .isInstanceOf(Valid::class.java)
     }
 
     @Test
@@ -173,8 +176,40 @@ class PasskeySecretValidatorTest : KoinTest {
         listOf("evil.com", "Example.com", "www.example.com", "").forEach { rpId ->
             assertWithMessage(rpId).that(validate(passkeySecretJson(rpId = rpId))).isEqualTo(Invalid(RELYING_PARTY_ID_MISMATCH))
         }
-        assertThat(validator.validate(passkeySecretJson(), "sub.example.com", CREDENTIAL_ID_BASE64URL))
+        assertThat(validator.validate(passkeySecretJson(), USER_NAME, "sub.example.com", CREDENTIAL_ID_BASE64URL))
             .isEqualTo(Invalid(RELYING_PARTY_ID_MISMATCH))
+    }
+
+    @Test
+    fun `a user name that differs from the metadata is a mismatch`() {
+        listOf("bob@example.com", "Ada@example.com", "ada@example.com ", " ada@example.com", "").forEach { username ->
+            assertWithMessage(username).that(validate(passkeySecretJson(username = username))).isEqualTo(Invalid(USERNAME_MISMATCH))
+        }
+        listOf("bob@example.com", "ADA@EXAMPLE.COM", "").forEach { metadataUsername ->
+            assertWithMessage(metadataUsername)
+                .that(validator.validate(passkeySecretJson(), metadataUsername, RP_ID, CREDENTIAL_ID_BASE64URL))
+                .isEqualTo(Invalid(USERNAME_MISMATCH))
+        }
+    }
+
+    @Test
+    fun `an empty user name in both the secret and the metadata is bound`() {
+        assertThat(validator.validate(passkeySecretJson(username = ""), "", RP_ID, CREDENTIAL_ID_BASE64URL))
+            .isInstanceOf(Valid::class.java)
+    }
+
+    @Test
+    fun `the example of the specification is valid and gives its key and its seed for a verified user`() {
+        val valid =
+            validator.validate(
+                decryptedSecretJson = SPECIFICATION_EXAMPLE_SECRET,
+                metadataUsername = "alice@example.com",
+                metadataRpId = "example.com",
+                metadataCredentialId = "yuDS1TCepE-VXzAgRc2VJw",
+            ) as Valid
+
+        assertThat(es256.isP256(valid.privateKey)).isTrue()
+        assertThat(valid.credWithUv!!.toBase64Url()).isEqualTo("4Kq6Bm8-l_UqCF_YNagyT6J2HxKa5DAGjbBFJbdrlQE")
     }
 
     @Test
@@ -182,7 +217,7 @@ class PasskeySecretValidatorTest : KoinTest {
         assertThat(validate(passkeySecretJson(credentialId = "BAUG"))).isEqualTo(Invalid(CREDENTIAL_ID_MISMATCH))
         listOf("BAUG", "***", "").forEach { metadataCredentialId ->
             assertWithMessage(metadataCredentialId)
-                .that(validator.validate(passkeySecretJson(), RP_ID, metadataCredentialId))
+                .that(validator.validate(passkeySecretJson(), USER_NAME, RP_ID, metadataCredentialId))
                 .isEqualTo(Invalid(CREDENTIAL_ID_MISMATCH))
         }
     }
@@ -200,7 +235,7 @@ class PasskeySecretValidatorTest : KoinTest {
     fun `an algorithm given as a string is malformed`() {
         listOf("ES256", "-7").forEach { algorithm ->
             val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
-            secret.addProperty("algorithm", algorithm)
+            secret["passkey"].asJsonObject.addProperty("algorithm", algorithm)
 
             assertWithMessage(algorithm).that(validate(secret.toString())).isEqualTo(Invalid(MALFORMED))
         }
@@ -223,6 +258,7 @@ class PasskeySecretValidatorTest : KoinTest {
         listOf("resource_type_id", "large_blob", "cred_blob", "counter", "description", "user_handle").forEach { member ->
             val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
             secret.addProperty(member, "x")
+            secret["passkey"].asJsonObject.addProperty(member, "x")
 
             assertWithMessage(member).that(validate(secret.toString())).isInstanceOf(Valid::class.java)
         }
@@ -248,7 +284,7 @@ class PasskeySecretValidatorTest : KoinTest {
     @Test
     fun `a secret the parser refuses is malformed`() {
         val missingMember = JsonParser.parseString(passkeySecretJson()).asJsonObject
-        missingMember.remove("rp_id")
+        missingMember["passkey"].asJsonObject.remove("rp_id")
 
         assertThat(validate(missingMember.toString())).isEqualTo(Invalid(MALFORMED))
         assertThat(validate(passkeySecretJson(credentialId = "***"))).isEqualTo(Invalid(MALFORMED))
@@ -262,6 +298,7 @@ class PasskeySecretValidatorTest : KoinTest {
 
         assertThat(validate(passkeySecretJson(rpId = "evil.com", privateKey = "***"))).isEqualTo(Invalid(RELYING_PARTY_ID_MISMATCH))
         assertThat(validate(passkeySecretJson(credentialId = "BAUG", privateKey = "***"))).isEqualTo(Invalid(CREDENTIAL_ID_MISMATCH))
+        assertThat(validate(passkeySecretJson(username = "bob@example.com", privateKey = "***"))).isEqualTo(Invalid(USERNAME_MISMATCH))
         assertThat(validate(passkeySecretJson(algorithm = RS256, privateKey = "***"))).isEqualTo(Invalid(UNSUPPORTED_ALGORITHM))
         assertThat(validate(passkeySecretJson(rpId = "evil.com", hmacCredentials = brokenCredentials)))
             .isEqualTo(Invalid(RELYING_PARTY_ID_MISMATCH))
@@ -277,7 +314,7 @@ class PasskeySecretValidatorTest : KoinTest {
         }
     }
 
-    private fun validate(secretJson: String) = validator.validate(secretJson, RP_ID, CREDENTIAL_ID_BASE64URL)
+    private fun validate(secretJson: String) = validator.validate(secretJson, USER_NAME, RP_ID, CREDENTIAL_ID_BASE64URL)
 
     private fun generatedPrivateKey(
         algorithm: String,
@@ -291,5 +328,29 @@ class PasskeySecretValidatorTest : KoinTest {
         private const val RS256 = -257
         private const val ES384 = -35
         private const val EDDSA = -8
+        private const val SPECIFICATION_EXAMPLE_PRIVATE_KEY =
+            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQguHI-5zZwXwevH0ygppdhTAlk2cjtLF" +
+                "2zE9iRjEyvGaChRANCAAS4os8mjfeCHpB4oL_F6b8lnsXVAiM1BhAm2ZszurCdU01PVaKuCZlUzguei" +
+                "Ik6bDLl60K03ykfhnHfcqiwSWsz"
+        private const val SPECIFICATION_EXAMPLE_SECRET =
+            """
+            {
+                "object_type": "PASSBOLT_SECRET_DATA",
+                "resource_type_slug": "v5-passkey",
+                "username": "alice@example.com",
+                "passkey": {
+                    "rp_id": "example.com",
+                    "credential_id": "yuDS1TCepE-VXzAgRc2VJw",
+                    "algorithm": -7,
+                    "private_key": "$SPECIFICATION_EXAMPLE_PRIVATE_KEY",
+                    "user_display_name": "Alice Martin",
+                    "hmac_credentials": {
+                        "algorithm": "hmac-sha256",
+                        "cred_with_uv": "4Kq6Bm8-l_UqCF_YNagyT6J2HxKa5DAGjbBFJbdrlQE",
+                        "cred_without_uv": "_xRz7NJyQFi8hVFLoITHvgl2qI_BJOk7YNNfTuhS6wE"
+                    }
+                }
+            }
+            """
     }
 }

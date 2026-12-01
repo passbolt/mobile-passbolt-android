@@ -32,13 +32,6 @@ internal class PasskeySecretDto(
     val objectType: String,
     @SerialName("resource_type_slug")
     val resourceTypeSlug: String,
-    @SerialName("rp_id")
-    val rpId: String,
-    @SerialName("credential_id")
-    val credentialId: String,
-    val algorithm: Int,
-    @SerialName("private_key")
-    val privateKey: String,
-    @SerialName("hmac_credentials")
-    val hmacCredentials: PasskeyHmacCredentialsDto? = null,
+    val username: String,
+    val passkey: PasskeySecretPasskeyDto,
 )

@@ -229,11 +229,13 @@ class PasskeyAssertionSignerTest : KoinTest {
         }
 
     @Test
-    fun `a secret bound to another relying party is refused with the validation failure`() =
+    fun `a secret bound to another relying party or to another user name is refused with the validation failure`() =
         runTest {
-            stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, SecretJsonModel(secretJson(rpId = "other.com"))))
+            listOf(secretJson(rpId = "other.com"), secretJson(username = "bob"), secretJson(username = "")).forEach { secret ->
+                stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, SecretJsonModel(secret)))
 
-            assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isEqualTo(Refused(SECRET_VALIDATION_FAILURE))
+                assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isEqualTo(Refused(SECRET_VALIDATION_FAILURE))
+            }
         }
 
     @Test
@@ -258,7 +260,7 @@ class PasskeyAssertionSignerTest : KoinTest {
         runTest {
             listOf("ES256", "-7").forEach { algorithm ->
                 val secret = JsonParser.parseString(secretJson()).asJsonObject
-                secret.addProperty("algorithm", algorithm)
+                secret["passkey"].asJsonObject.addProperty("algorithm", algorithm)
                 stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, SecretJsonModel(secret.toString())))
 
                 assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isEqualTo(Refused(SECRET_VALIDATION_FAILURE))
@@ -316,8 +318,8 @@ class PasskeyAssertionSignerTest : KoinTest {
     fun `a secret carrying members the client does not know is still signed with the user handle of the metadata`() =
         runTest {
             val secretMembers = JsonParser.parseString(secretJson()).asJsonObject
-            secretMembers.addProperty("user_handle", OTHER_USER_HANDLE)
             secretMembers.addProperty("large_blob", "x")
+            secretMembers["passkey"].asJsonObject.addProperty("user_handle", OTHER_USER_HANDLE)
             stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, SecretJsonModel(secretMembers.toString())))
 
             val response = signedResponse(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER))
@@ -380,7 +382,7 @@ class PasskeyAssertionSignerTest : KoinTest {
         runTest {
             val secret = JsonParser.parseString(secretJson()).asJsonObject
 
-            assertThat(secret.has("hmac_credentials")).isFalse()
+            assertThat(secret["passkey"].asJsonObject.has("hmac_credentials")).isFalse()
             assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isInstanceOf(Signed::class.java)
         }
 
@@ -419,7 +421,7 @@ class PasskeyAssertionSignerTest : KoinTest {
             val seed = ByteArray(32) { 1 }
             val validator =
                 mock<PasskeySecretValidator> {
-                    on { validate(any(), any(), any()) } doReturn Valid(keyPair.private, seed)
+                    on { validate(any(), any(), any(), any()) } doReturn Valid(keyPair.private, seed)
                 }
 
             val assertion = signer(validator).sign(RESOURCE_ID, getRequest(), null, BROWSER)
@@ -581,7 +583,7 @@ class PasskeyAssertionSignerTest : KoinTest {
             val seed = ByteArray(32) { 1 }
             val validator =
                 mock<PasskeySecretValidator> {
-                    on { validate(any(), any(), any()) } doReturn Valid(keyPair.private, seed)
+                    on { validate(any(), any(), any(), any()) } doReturn Valid(keyPair.private, seed)
                 }
             val evaluator = mock<PasskeyPrfEvaluator>()
             whenever(evaluator.evaluate(any<ByteArray>(), any<PasskeyPrfValues>()))
@@ -691,12 +693,19 @@ class PasskeyAssertionSignerTest : KoinTest {
                 addProperty("name", "Example")
                 addProperty("username", "alice")
                 add("uris", JsonArray().apply { add("https://$relyingPartyId") })
-                addProperty("rp_id", relyingPartyId)
-                addProperty("credential_id", CREDENTIAL_ID_BASE64URL)
-                addProperty("user_handle", userHandle)
+                add(
+                    "passkey",
+                    JsonObject().apply {
+                        addProperty("rp_id", relyingPartyId)
+                        addProperty("credential_id", CREDENTIAL_ID_BASE64URL)
+                        addProperty("user_handle", userHandle)
+                        addProperty("prf_support", true)
+                    },
+                )
             }.toString()
 
     private fun secretJson(
+        username: String = "alice",
         rpId: String = RP_ID,
         credentialId: String = CREDENTIAL_ID_BASE64URL,
         algorithm: Int = ES256,
@@ -707,23 +716,18 @@ class PasskeyAssertionSignerTest : KoinTest {
                 addProperty("object_type", "PASSBOLT_SECRET_DATA")
                 addProperty("resource_type_id", "resource-type-id")
                 addProperty("resource_type_slug", "v5-passkey")
-                addProperty("rp_id", rpId)
-                addProperty("credential_id", credentialId)
-                addProperty("algorithm", algorithm)
-                addProperty("private_key", pkcs8PrivateKeyBase64Url)
-                hmacCredentials?.let { add("hmac_credentials", it) }
+                addProperty("username", username)
+                add(
+                    "passkey",
+                    JsonObject().apply {
+                        addProperty("rp_id", rpId)
+                        addProperty("credential_id", credentialId)
+                        addProperty("algorithm", algorithm)
+                        addProperty("private_key", pkcs8PrivateKeyBase64Url)
+                        hmacCredentials?.let { add("hmac_credentials", it) }
+                    },
+                )
             }.toString()
-
-    private fun hmacCredentials(
-        algorithm: String = "hmac-sha256",
-        credWithUv: String = ByteArray(32) { 2 }.toBase64Url(),
-        credWithoutUv: String = ByteArray(32) { 3 }.toBase64Url(),
-    ): JsonObject =
-        JsonObject().apply {
-            addProperty("algorithm", algorithm)
-            addProperty("cred_with_uv", credWithUv)
-            addProperty("cred_without_uv", credWithoutUv)
-        }
 
     private fun prfExtension(
         eval: String? = PRF_INPUT,
@@ -781,12 +785,6 @@ class PasskeyAssertionSignerTest : KoinTest {
                 )
             }.toString()
 
-    private fun p256KeyPair(): KeyPair =
-        KeyPairGenerator
-            .getInstance("EC")
-            .apply { initialize(ECGenParameterSpec("secp256r1")) }
-            .generateKeyPair()
-
     private companion object {
         private const val RP_ID = "example.com"
         private const val USER_HANDLE = "dXNlci1oYW5kbGU"
@@ -813,3 +811,20 @@ class PasskeyAssertionSignerTest : KoinTest {
         private val NATIVE_APP = CallerIdentity(NativeApp(NATIVE_PACKAGE, "apk-key-hash"), listOf(FINGERPRINT))
     }
 }
+
+private fun hmacCredentials(
+    algorithm: String = "hmac-sha256",
+    credWithUv: String = ByteArray(32) { 2 }.toBase64Url(),
+    credWithoutUv: String = ByteArray(32) { 3 }.toBase64Url(),
+): JsonObject =
+    JsonObject().apply {
+        addProperty("algorithm", algorithm)
+        addProperty("cred_with_uv", credWithUv)
+        addProperty("cred_without_uv", credWithoutUv)
+    }
+
+private fun p256KeyPair(): KeyPair =
+    KeyPairGenerator
+        .getInstance("EC")
+        .apply { initialize(ECGenParameterSpec("secp256r1")) }
+        .generateKeyPair()

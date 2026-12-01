@@ -25,9 +25,11 @@ package com.passbolt.mobile.android.core.webauthn
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.google.gson.JsonArray
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CREDENTIAL_ID_BASE64URL
@@ -35,6 +37,7 @@ import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITHOUT_UV_BAS
 import com.passbolt.mobile.android.core.webauthn.TestVectors.CRED_WITH_UV_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RFC8152_PKCS8_BASE64URL
 import com.passbolt.mobile.android.core.webauthn.TestVectors.RP_ID
+import com.passbolt.mobile.android.core.webauthn.TestVectors.USER_NAME
 import com.passbolt.mobile.android.core.webauthn.TestVectors.hmacCredentialsJson
 import com.passbolt.mobile.android.core.webauthn.TestVectors.passkeySecretJson
 import org.junit.Rule
@@ -64,6 +67,7 @@ class PasskeySecretParserTest : KoinTest {
                 ),
             )
 
+        assertThat(secret.username).isEqualTo(USER_NAME)
         assertThat(secret.rpId).isEqualTo(RP_ID)
         assertThat(secret.credentialId).isEqualTo(CREDENTIAL_ID_BASE64URL)
         assertThat(secret.algorithm).isEqualTo(-7)
@@ -81,9 +85,42 @@ class PasskeySecretParserTest : KoinTest {
     @Test
     fun `hmac credentials given as null are malformed`() {
         val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
-        secret.add("hmac_credentials", JsonNull.INSTANCE)
+        secret["passkey"].asJsonObject.add("hmac_credentials", JsonNull.INSTANCE)
 
         assertThat(parser.parse(secret.toString())).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `a passkey member that is not an object is malformed`() {
+        listOf(JsonNull.INSTANCE, JsonPrimitive("x"), JsonPrimitive(1), JsonArray()).forEach { passkey ->
+            val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
+            secret.add("passkey", passkey)
+
+            assertWithMessage(passkey.toString()).that(parser.parse(secret.toString())).isEqualTo(Malformed)
+        }
+    }
+
+    @Test
+    fun `an empty user name is parsed as an empty one`() {
+        assertThat(parsed(passkeySecretJson(username = "")).username).isEmpty()
+    }
+
+    @Test
+    fun `a user name given as null is malformed`() {
+        val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
+        secret.add("username", JsonNull.INSTANCE)
+
+        assertThat(parser.parse(secret.toString())).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `a user display name given as a string or as null is accepted`() {
+        listOf(JsonPrimitive("Ada Lovelace"), JsonPrimitive(""), JsonNull.INSTANCE).forEach { displayName ->
+            val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
+            secret["passkey"].asJsonObject.add("user_display_name", displayName)
+
+            assertWithMessage(displayName.toString()).that(parser.parse(secret.toString())).isInstanceOf(Parsed::class.java)
+        }
     }
 
     @Test
@@ -98,10 +135,11 @@ class PasskeySecretParserTest : KoinTest {
     @Test
     fun `members the client does not know are ignored`() {
         val secret = JsonParser.parseString(passkeySecretJson(hmacCredentials = hmacCredentialsJson())).asJsonObject
+        val passkey = secret["passkey"].asJsonObject
         secret.addProperty("resource_type_id", "resource-type-id")
-        secret.addProperty("large_blob", "x")
-        secret.add("cred_blob", JsonObject())
-        secret["hmac_credentials"].asJsonObject.addProperty("cred_with_pin", "x")
+        passkey.addProperty("large_blob", "x")
+        passkey.add("cred_blob", JsonObject())
+        passkey["hmac_credentials"].asJsonObject.addProperty("cred_with_pin", "x")
 
         val passkeySecret = parsed(secret.toString())
 
@@ -126,14 +164,26 @@ class PasskeySecretParserTest : KoinTest {
 
             assertWithMessage(member).that(parser.parse(secret.toString())).isEqualTo(Malformed)
         }
+        REQUIRED_PASSKEY_MEMBERS.forEach { member ->
+            val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
+            secret["passkey"].asJsonObject.remove(member)
+
+            assertWithMessage(member).that(parser.parse(secret.toString())).isEqualTo(Malformed)
+        }
     }
 
     @Test
     fun `a member of the wrong type is malformed`() {
-        val stringMembers = REQUIRED_MEMBERS - "algorithm" + "hmac_credentials"
-        stringMembers.forEach { member ->
+        REQUIRED_MEMBERS.forEach { member ->
             val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
             secret.addProperty(member, 1)
+
+            assertWithMessage(member).that(parser.parse(secret.toString())).isEqualTo(Malformed)
+        }
+        val passkeyMembers = REQUIRED_PASSKEY_MEMBERS - "algorithm" + "user_display_name" + "hmac_credentials"
+        passkeyMembers.forEach { member ->
+            val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
+            secret["passkey"].asJsonObject.addProperty(member, 1)
 
             assertWithMessage(member).that(parser.parse(secret.toString())).isEqualTo(Malformed)
         }
@@ -152,7 +202,7 @@ class PasskeySecretParserTest : KoinTest {
 
         notNumbers.forEachIndexed { index, replaceAlgorithm ->
             val secret = JsonParser.parseString(passkeySecretJson()).asJsonObject
-            replaceAlgorithm(secret)
+            replaceAlgorithm(secret["passkey"].asJsonObject)
 
             assertWithMessage(index.toString()).that(parser.parse(secret.toString())).isEqualTo(Malformed)
         }
@@ -225,6 +275,11 @@ class PasskeySecretParserTest : KoinTest {
             listOf(
                 "object_type",
                 "resource_type_slug",
+                "username",
+                "passkey",
+            )
+        private val REQUIRED_PASSKEY_MEMBERS =
+            listOf(
                 "rp_id",
                 "credential_id",
                 "algorithm",

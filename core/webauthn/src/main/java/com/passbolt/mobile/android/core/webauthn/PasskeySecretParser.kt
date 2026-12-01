@@ -38,27 +38,30 @@ class PasskeySecretParser(
 ) {
     fun parse(decryptedSecretJson: String): ParseResult<PasskeySecret> =
         requestJsonReader.parse(decryptedSecretJson, JsonObject.serializer()) { members ->
-            if (isAlgorithmQuoted(members) || isHmacCredentialsNull(members)) {
+            val passkeyMembers = members["passkey"] as? JsonObject
+            if (passkeyMembers == null || isAlgorithmQuoted(passkeyMembers) || isHmacCredentialsNull(passkeyMembers)) {
                 return@parse Malformed
             }
             val secret = json.decodeFromJsonElement(PasskeySecretDto.serializer(), members)
             if (secret.objectType != PasskeySecret.OBJECT_TYPE || secret.resourceTypeSlug != PasskeySecret.RESOURCE_TYPE_SLUG) {
                 return@parse Malformed
             }
+            val passkey = secret.passkey
             Parsed(
                 PasskeySecret(
-                    rpId = secret.rpId,
-                    credentialId = boundedBase64UrlOrNull(secret.credentialId, CREDENTIAL_ID_MAX_BYTES) ?: return@parse Malformed,
-                    algorithm = secret.algorithm,
-                    privateKey = secret.privateKey,
-                    hmacCredentials = secret.hmacCredentials?.let(::hmacCredentials),
+                    username = secret.username,
+                    rpId = passkey.rpId,
+                    credentialId = boundedBase64UrlOrNull(passkey.credentialId, CREDENTIAL_ID_MAX_BYTES) ?: return@parse Malformed,
+                    algorithm = passkey.algorithm,
+                    privateKey = passkey.privateKey,
+                    hmacCredentials = passkey.hmacCredentials?.let(::hmacCredentials),
                 ),
             )
         }
 
-    private fun isAlgorithmQuoted(members: JsonObject): Boolean = (members[ALGORITHM] as? JsonPrimitive)?.isString == true
+    private fun isAlgorithmQuoted(passkeyMembers: JsonObject): Boolean = (passkeyMembers[ALGORITHM] as? JsonPrimitive)?.isString == true
 
-    private fun isHmacCredentialsNull(members: JsonObject): Boolean = members[HMAC_CREDENTIALS] is JsonNull
+    private fun isHmacCredentialsNull(passkeyMembers: JsonObject): Boolean = passkeyMembers[HMAC_CREDENTIALS] is JsonNull
 
     private fun hmacCredentials(credentials: PasskeyHmacCredentialsDto) =
         PasskeyHmacCredentials(

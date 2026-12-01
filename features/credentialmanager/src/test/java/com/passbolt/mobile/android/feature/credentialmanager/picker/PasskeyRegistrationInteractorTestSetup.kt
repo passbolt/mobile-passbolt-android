@@ -157,6 +157,12 @@ internal abstract class PasskeyRegistrationInteractorTestSetup : KoinTest {
 
     protected suspend fun createdSecretMembers(): JsonObject = JsonParser.parseString(requireNotNull(createdSecret().json)).asJsonObject
 
+    protected suspend fun lastCreatedSecretMembers(): JsonObject =
+        argumentCaptor<SecretJsonModel>().run {
+            verify(resourceCreateActionsInteractor, atLeastOnce()).createGenericResource(eq(V5Passkey), isNull(), any(), capture())
+            JsonParser.parseString(requireNotNull(lastValue.json)).asJsonObject
+        }
+
     protected fun clientData(registration: Registered): JsonObject {
         val response = JsonParser.parseString(registration.responseJson).asJsonObject
         val encodedClientData = response["response"].asJsonObject["clientDataJSON"].asString

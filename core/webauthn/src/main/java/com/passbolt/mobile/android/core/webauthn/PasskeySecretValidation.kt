@@ -39,6 +39,7 @@ sealed class PasskeySecretValidation {
         MALFORMED,
         RELYING_PARTY_ID_MISMATCH,
         CREDENTIAL_ID_MISMATCH,
+        USERNAME_MISMATCH,
         UNSUPPORTED_ALGORITHM,
         INVALID_PRIVATE_KEY,
         INVALID_HMAC_CREDENTIALS,

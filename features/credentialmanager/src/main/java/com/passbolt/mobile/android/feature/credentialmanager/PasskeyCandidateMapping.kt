@@ -34,9 +34,10 @@ internal fun ResourceUiModel.toPasskeyCandidate(): PasskeyCandidate? {
     }
 
     val metadata = metadataJsonModel
-    val rpId = metadata.rpId?.ifEmpty { null }
-    val credentialId = metadata.credentialId?.let(::normalizedBase64UrlOrNull)
-    val userHandle = metadata.userHandle?.let(::normalizedBase64UrlOrNull)
+    val passkey = metadata.passkey
+    val rpId = passkey?.rpId?.ifEmpty { null }
+    val credentialId = passkey?.credentialId?.let(::normalizedBase64UrlOrNull)
+    val userHandle = passkey?.userHandle?.let(::normalizedBase64UrlOrNull)
 
     return if (rpId == null || credentialId == null || userHandle == null) {
         null

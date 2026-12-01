@@ -24,7 +24,9 @@
 package com.passbolt.mobile.android.ui
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import com.jayway.jsonpath.Configuration
 import com.jayway.jsonpath.Option
 import com.jayway.jsonpath.spi.json.GsonJsonProvider
@@ -65,39 +67,49 @@ class MetadataJsonModelPasskeyTest : KoinTest {
         }
 
     @Test
-    fun `passkey accessors read the passkey metadata fields`() {
+    fun `the passkey accessor reads the passkey member of the specification example`() {
         val metadata =
             MetadataJsonModel(
                 """
                 {
                     "object_type": "PASSBOLT_RESOURCE_METADATA",
-                    "name": "Example",
-                    "username": "ada@example.com",
-                    "uris": ["https://login.example.com"],
-                    "rp_id": "example.com",
-                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
-                    "user_handle": "dXNlci1oYW5kbGU"
+                    "resource_type_id": "c7a0a0f4-6f6b-5b4e-9f0d-3a1e2b9c4d50",
+                    "name": "example.com",
+                    "username": "alice@example.com",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "yuDS1TCepE-VXzAgRc2VJw",
+                        "user_handle": "tgxcV0RS0EwaVt_lsRJB63GS0tUJcLPeJz5o2rlkG8M",
+                        "prf_support": true
+                    },
+                    "uris": ["https://login.example.com"]
                 }
                 """.trimIndent(),
             )
 
-        assertThat(metadata.name).isEqualTo("Example")
-        assertThat(metadata.username).isEqualTo("ada@example.com")
+        assertThat(metadata.name).isEqualTo("example.com")
+        assertThat(metadata.username).isEqualTo("alice@example.com")
         assertThat(metadata.uris).containsExactly("https://login.example.com")
-        assertThat(metadata.rpId).isEqualTo("example.com")
-        assertThat(metadata.credentialId).isEqualTo("Y3JlZGVudGlhbC1pZC0wMQ")
-        assertThat(metadata.userHandle).isEqualTo("dXNlci1oYW5kbGU")
+        assertThat(metadata.passkey)
+            .isEqualTo(
+                MetadataPasskeyModel(
+                    rpId = "example.com",
+                    credentialId = "yuDS1TCepE-VXzAgRc2VJw",
+                    userHandle = "tgxcV0RS0EwaVt_lsRJB63GS0tUJcLPeJz5o2rlkG8M",
+                    prfSupport = true,
+                ),
+            )
     }
 
     @Test
-    fun `the relying party id is not derived from the uris`() {
+    fun `the passkey member is not derived from the uris`() {
         val metadata = MetadataJsonModel("""{"name": "Example", "uris": ["https://example.com"]}""")
 
-        assertThat(metadata.rpId).isNull()
+        assertThat(metadata.passkey).isNull()
     }
 
     @Test
-    fun `the passkey fields read as null on a password resource`() {
+    fun `the passkey member reads as null on a password resource`() {
         val metadata =
             MetadataJsonModel(
                 """
@@ -109,39 +121,94 @@ class MetadataJsonModelPasskeyTest : KoinTest {
                 """.trimIndent(),
             )
 
-        assertThat(metadata.rpId).isNull()
-        assertThat(metadata.credentialId).isNull()
-        assertThat(metadata.userHandle).isNull()
+        assertThat(metadata.passkey).isNull()
     }
 
     @Test
-    fun `passkey accessors write the passkey metadata fields`() {
+    fun `a passkey member that is null or not an object reads as null`() {
+        listOf("null", "\"example.com\"", "1", "true", "[]").forEach { passkey ->
+            val metadata = MetadataJsonModel("""{"name": "Example", "passkey": $passkey}""")
+
+            assertWithMessage(passkey).that(metadata.passkey).isNull()
+        }
+    }
+
+    @Test
+    fun `a passkey member holding a member of the wrong type reads as null`() {
+        listOf(
+            """{"rp_id": {}, "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ", "user_handle": "dXNlci1oYW5kbGU", "prf_support": true}""",
+            """{"rp_id": "example.com", "credential_id": [], "user_handle": "dXNlci1oYW5kbGU", "prf_support": true}""",
+            """{"rp_id": "example.com", "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ", "user_handle": {}, "prf_support": true}""",
+            """{"rp_id": "example.com", "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ", "user_handle": "dXNlci1oYW5kbGU", "prf_support": {}}""",
+        ).forEach { passkey ->
+            val metadata = MetadataJsonModel("""{"name": "Example", "passkey": $passkey}""")
+
+            assertWithMessage(passkey).that(metadata.passkey).isNull()
+        }
+    }
+
+    @Test
+    fun `members missing from the passkey member read as null`() {
+        val metadata = MetadataJsonModel("""{"name": "Example", "passkey": {}}""")
+
+        assertThat(metadata.passkey).isEqualTo(MetadataPasskeyModel(rpId = null, credentialId = null, userHandle = null, prfSupport = null))
+    }
+
+    @Test
+    fun `the prf support flag is read as stored`() {
+        assertThat(MetadataJsonModel("""{"name": "Example", "passkey": {"prf_support": true}}""").passkey?.prfSupport).isTrue()
+        assertThat(MetadataJsonModel("""{"name": "Example", "passkey": {"prf_support": false}}""").passkey?.prfSupport).isFalse()
+    }
+
+    @Test
+    fun `the passkey accessor writes the passkey member as one object with a json boolean`() {
         val metadata = MetadataJsonModel.empty()
 
-        metadata.rpId = "example.com"
-        metadata.credentialId = "Y3JlZGVudGlhbC1pZC0wMQ"
-        metadata.userHandle = "dXNlci1oYW5kbGU"
+        metadata.passkey =
+            MetadataPasskeyModel(
+                rpId = "example.com",
+                credentialId = "Y3JlZGVudGlhbC1pZC0wMQ",
+                userHandle = "dXNlci1oYW5kbGU",
+                prfSupport = true,
+            )
 
-        val reread = MetadataJsonModel(metadata.json)
-        assertThat(reread.rpId).isEqualTo("example.com")
-        assertThat(reread.credentialId).isEqualTo("Y3JlZGVudGlhbC1pZC0wMQ")
-        assertThat(reread.userHandle).isEqualTo("dXNlci1oYW5kbGU")
+        val expected =
+            """
+            {
+                "name": "",
+                "passkey": {
+                    "rp_id": "example.com",
+                    "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                    "user_handle": "dXNlci1oYW5kbGU",
+                    "prf_support": true
+                }
+            }
+            """.trimIndent()
+        assertThat(JsonParser.parseString(metadata.json)).isEqualTo(JsonParser.parseString(expected))
     }
 
     @Test
-    fun `the prf support flag reads only a json boolean`() {
-        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": true}""").prfSupport).isTrue()
-        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": false}""").prfSupport).isFalse()
-        assertThat(MetadataJsonModel("""{"name": "Example", "prf_support": "true"}""").prfSupport).isNull()
-        assertThat(MetadataJsonModel("""{"name": "Example"}""").prfSupport).isNull()
+    fun `writing the passkey member replaces the stored one`() {
+        val metadata = MetadataJsonModel("""{"name": "Example", "passkey": {"rp_id": "old.example.com", "prf_support": false}}""")
+
+        metadata.passkey =
+            MetadataPasskeyModel(
+                rpId = "example.com",
+                credentialId = "Y3JlZGVudGlhbC1pZC0wMQ",
+                userHandle = "dXNlci1oYW5kbGU",
+                prfSupport = true,
+            )
+
+        assertThat(MetadataJsonModel(metadata.json).passkey?.rpId).isEqualTo("example.com")
+        assertThat(MetadataJsonModel(metadata.json).passkey?.prfSupport).isTrue()
     }
 
     @Test
-    fun `the prf support flag is written as a json boolean`() {
-        val metadata = MetadataJsonModel.empty()
+    fun `writing null removes the passkey member`() {
+        val metadata = MetadataJsonModel("""{"name": "Example", "passkey": {"rp_id": "example.com"}}""")
 
-        metadata.prfSupport = true
+        metadata.passkey = null
 
-        assertThat(MetadataJsonModel(metadata.json).prfSupport).isTrue()
+        assertThat(JsonParser.parseString(metadata.json).asJsonObject.has("passkey")).isFalse()
     }
 }

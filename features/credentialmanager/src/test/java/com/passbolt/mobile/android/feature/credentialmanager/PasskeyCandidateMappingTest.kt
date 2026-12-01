@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.feature.credentialmanager
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
@@ -142,6 +143,63 @@ class PasskeyCandidateMappingTest : KoinTest {
     }
 
     @Test
+    fun `the example of the specification is a candidate`() {
+        val metadata =
+            """
+            {
+                "object_type": "PASSBOLT_RESOURCE_METADATA",
+                "resource_type_id": "c7a0a0f4-6f6b-5b4e-9f0d-3a1e2b9c4d50",
+                "name": "example.com",
+                "username": "alice@example.com",
+                "passkey": {
+                    "rp_id": "example.com",
+                    "credential_id": "yuDS1TCepE-VXzAgRc2VJw",
+                    "user_handle": "tgxcV0RS0EwaVt_lsRJB63GS0tUJcLPeJz5o2rlkG8M",
+                    "prf_support": true
+                },
+                "uris": ["https://login.example.com"]
+            }
+            """.trimIndent()
+
+        val candidate = requireNotNull(resource(V5Passkey.slug, metadata).toPasskeyCandidate())
+
+        assertThat(candidate.rpId).isEqualTo("example.com")
+        assertThat(candidate.credentialId).isEqualTo("yuDS1TCepE-VXzAgRc2VJw")
+        assertThat(candidate.userName).isEqualTo("alice@example.com")
+        assertThat(candidate.userHandle).isEqualTo("tgxcV0RS0EwaVt_lsRJB63GS0tUJcLPeJz5o2rlkG8M")
+    }
+
+    @Test
+    fun `a passkey without its passkey member is not a candidate`() {
+        val metadata = """{"object_type":"PASSBOLT_RESOURCE_METADATA","name":"Example","username":"$USER_NAME"}"""
+
+        assertThat(resource(V5Passkey.slug, metadata).toPasskeyCandidate()).isNull()
+    }
+
+    @Test
+    fun `a passkey whose passkey member is not an object is not a candidate`() {
+        listOf("null", "\"$RP_ID\"", "1", "true", "[]").forEach { passkey ->
+            val metadata = """{"name":"Example","username":"$USER_NAME","passkey":$passkey}"""
+
+            assertWithMessage(passkey).that(resource(V5Passkey.slug, metadata).toPasskeyCandidate()).isNull()
+        }
+    }
+
+    @Test
+    fun `a passkey whose passkey member holds a member of the wrong type is not a candidate`() {
+        listOf(
+            """{"rp_id":{},"credential_id":"$CREDENTIAL_ID","user_handle":"$USER_HANDLE","prf_support":true}""",
+            """{"rp_id":"$RP_ID","credential_id":[],"user_handle":"$USER_HANDLE","prf_support":true}""",
+            """{"rp_id":"$RP_ID","credential_id":"$CREDENTIAL_ID","user_handle":{},"prf_support":true}""",
+            """{"rp_id":"$RP_ID","credential_id":"$CREDENTIAL_ID","user_handle":"$USER_HANDLE","prf_support":{}}""",
+        ).forEach { passkey ->
+            val metadata = """{"name":"Example","username":"$USER_NAME","passkey":$passkey}"""
+
+            assertWithMessage(passkey).that(resource(V5Passkey.slug, metadata).toPasskeyCandidate()).isNull()
+        }
+    }
+
+    @Test
     fun `a passkey with unreadable metadata is not a candidate`() {
         assertThat(resource(V5Passkey.slug, "{ not json").toPasskeyCandidate()).isNull()
     }
@@ -175,9 +233,19 @@ class PasskeyCandidateMappingTest : KoinTest {
             """"name":"Example"""",
             userName?.let { """"username":"$it"""" },
             uris?.let { """"uris":${it.joinToString(",", "[", "]") { uri -> "\"$uri\"" }}""" },
+            """"passkey":${passkeyMembers(rpId, credentialId, userHandle)}""",
+        ).joinToString(",", "{", "}")
+
+    private fun passkeyMembers(
+        rpId: String?,
+        credentialId: String?,
+        userHandle: String?,
+    ): String =
+        listOfNotNull(
             rpId?.let { """"rp_id":"$it"""" },
             credentialId?.let { """"credential_id":"$it"""" },
             userHandle?.let { """"user_handle":"$it"""" },
+            """"prf_support":true""",
         ).joinToString(",", "{", "}")
 
     private companion object {
