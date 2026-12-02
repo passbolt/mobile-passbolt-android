@@ -38,4 +38,7 @@ interface ResourceTypesDao : BaseDao<ResourceType> {
     @Transaction
     @Query("SELECT resourceTypeId, slug FROM ResourceType")
     suspend fun getResourceTypesIdToSlugMapping(): List<ResourceTypeIdToSlugMapping>
+
+    @Query("DELETE FROM ResourceType WHERE resourceTypeId NOT IN (:resourceTypeIds)")
+    suspend fun deleteAllExcept(resourceTypeIds: List<String>)
 }
