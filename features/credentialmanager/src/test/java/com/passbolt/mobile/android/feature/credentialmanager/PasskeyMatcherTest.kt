@@ -58,6 +58,7 @@ class PasskeyMatcherTest {
     private fun candidate() =
         PasskeyCandidate(
             resource = resource(),
+            name = "Example",
             rpId = RP_ID,
             credentialId = CREDENTIAL_ID,
             userName = "",

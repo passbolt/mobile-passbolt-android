@@ -279,6 +279,7 @@ fun ResourceFormScreen(
                     totpData = state.totpData,
                     noteData = state.noteData,
                     pinCodeData = state.pinCodeData,
+                    passkeyData = state.passkeyData,
                     onIntent = onIntent,
                 )
 

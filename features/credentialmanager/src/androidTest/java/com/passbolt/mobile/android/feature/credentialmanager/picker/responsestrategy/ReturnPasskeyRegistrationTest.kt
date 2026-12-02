@@ -33,8 +33,9 @@ import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -63,7 +64,7 @@ class ReturnPasskeyRegistrationTest {
 
     @Test
     fun anUnsupportedAlgorithmIsANotSupportedDomError() {
-        assertReturnedException(ALGORITHM_NOT_SUPPORTED, "$DOM_EXCEPTION_TYPE/$NOT_SUPPORTED_ERROR_TYPE")
+        assertReturnedException(CREATION_OPTIONS_NOT_SUPPORTED, "$DOM_EXCEPTION_TYPE/$NOT_SUPPORTED_ERROR_TYPE")
     }
 
     @Test
@@ -85,6 +86,11 @@ class ReturnPasskeyRegistrationTest {
     fun theOwnServerAndARefusedRelyingPartyAreNotAllowedDomErrors() {
         assertReturnedException(OWN_SERVER_REFUSED, "$DOM_EXCEPTION_TYPE/$NOT_ALLOWED_ERROR_TYPE")
         assertReturnedException(RELYING_PARTY_NOT_ALLOWED, "$DOM_EXCEPTION_TYPE/$NOT_ALLOWED_ERROR_TYPE")
+    }
+
+    @Test
+    fun passkeysTurnedOffByTheAdministratorAreANotAllowedDomError() {
+        assertReturnedException(PASSKEYS_DISABLED_BY_ADMINISTRATOR, "$DOM_EXCEPTION_TYPE/$NOT_ALLOWED_ERROR_TYPE")
     }
 
     @Test

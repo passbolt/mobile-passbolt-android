@@ -52,6 +52,7 @@ class PasskeyCandidateMappingTest : KoinTest {
         val candidate = requireNotNull(resource.toPasskeyCandidate())
 
         assertThat(candidate.resource).isSameInstanceAs(resource)
+        assertThat(candidate.name).isEqualTo("Example")
         assertThat(candidate.rpId).isEqualTo(RP_ID)
         assertThat(candidate.credentialId).isEqualTo(CREDENTIAL_ID)
         assertThat(candidate.userName).isEqualTo(USER_NAME)

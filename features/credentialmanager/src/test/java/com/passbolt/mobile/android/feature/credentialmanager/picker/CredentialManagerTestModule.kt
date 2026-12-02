@@ -49,6 +49,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasskeyEntry
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordCreation
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerRequest.PasswordEntry
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
 import com.passbolt.mobile.android.ui.ResourcePermission
@@ -62,6 +63,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.whenever
 import java.time.ZonedDateTime
 
 internal const val SELECTED_ACCOUNT = "user-id"
@@ -98,6 +100,7 @@ internal val DEFAULT_PASSKEY =
                 metadataKeyType = null,
                 metadataJsonModel = MetadataJsonModel("{}"),
             ),
+        name = "Example",
         rpId = "example.com",
         credentialId = "Y3JlZGVudGlhbC1pZA",
         userName = "alice",
@@ -109,6 +112,7 @@ internal val testModule =
         single { mock<GetSelectedAccountUseCase>() }
         single { mock<PasskeyCandidatesProvider>() }
         single { mock<CallerIdentityResolver>() }
+        single { mock<IsPasskeyProviderEnabledUseCase>() }
         single { mock<PasskeyRegistrationInteractor>() }
         single { mock<PasskeyAssertionSigner>() }
         single { mock<PasswordSelectionInteractor>() }
@@ -125,6 +129,7 @@ internal val testModule =
                 getSelectedAccountUseCase = get(),
                 passkeyCandidatesProvider = get(),
                 callerIdentityResolver = get(),
+                isPasskeyProviderEnabledUseCase = get(),
                 passkeyRegistrationInteractor = get(),
                 passkeyAssertionSigner = get(),
                 passwordSelectionInteractor = get(),
@@ -143,24 +148,19 @@ internal fun Koin.setupDefaultMocks() {
     get<GetSelectedAccountUseCase>().stub {
         on { execute(Unit) } doReturn GetSelectedAccountUseCase.Output(SELECTED_ACCOUNT)
     }
-    get<PasskeyCandidatesProvider>().stub {
-        onBlocking { passkeyById(RESOURCE_ID) } doReturn DEFAULT_PASSKEY
-    }
+    whenever { get<PasskeyCandidatesProvider>().passkeyById(RESOURCE_ID) }.thenReturn(DEFAULT_PASSKEY)
     get<CallerIdentityResolver>().stub {
         on { resolve(any()) } doReturn DEFAULT_CALLER_IDENTITY
     }
-    get<PasswordSelectionInteractor>().stub {
-        onBlocking { isSelectable(RESOURCE_ID, ALLOWED_USER_NAMES, DEFAULT_CALLER_IDENTITY) } doReturn true
-    }
+    whenever { get<IsPasskeyProviderEnabledUseCase>().execute(Unit) }.thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = true))
+    whenever { get<PasswordSelectionInteractor>().isSelectable(RESOURCE_ID, ALLOWED_USER_NAMES, DEFAULT_CALLER_IDENTITY) }.thenReturn(true)
     get<SystemBiometricUnlock>().stub {
         on { unlock(any(), anyOrNull()) } doReturn false
     }
     get<PassphraseMemoryCache>().stub {
         on { hasPassphrase() } doReturn false
     }
-    get<BackendSessionResolver>().stub {
-        onBlocking { resolve() } doReturn Ready
-    }
+    whenever { get<BackendSessionResolver>().resolve() }.thenReturn(Ready)
 }
 
 internal fun passkeyEntry(

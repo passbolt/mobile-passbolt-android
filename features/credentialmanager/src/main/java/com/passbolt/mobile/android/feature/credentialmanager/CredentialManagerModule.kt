@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.feature.credentialmanager
 
 import com.passbolt.mobile.android.feature.credentialmanager.picker.credentialManagerPickerModule
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyTypeOfferedUseCase
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.factoryOf
@@ -35,6 +36,7 @@ val credentialManagerModule =
         singleOf(::PasskeyMatcher)
         factoryOf(::OwnServerMatcher)
         singleOf(::IsPasskeyTypeOfferedUseCase)
+        singleOf(::IsPasskeyProviderEnabledUseCase)
         factoryOf(::PasskeyCandidatesProvider)
         factoryOf(::PasskeyBeginPhaseResolver)
         factoryOf(::PasskeyCreationRequestChecker)

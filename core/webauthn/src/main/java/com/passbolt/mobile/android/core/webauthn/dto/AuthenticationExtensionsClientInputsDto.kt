@@ -30,4 +30,5 @@ import kotlinx.serialization.json.JsonElement
 internal class AuthenticationExtensionsClientInputsDto(
     val prf: JsonElement? = null,
     val prfAlreadyHashed: JsonElement? = null,
+    val largeBlob: JsonElement? = null,
 )

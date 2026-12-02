@@ -24,7 +24,7 @@
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 internal enum class PasskeyFailure : CredentialManagerFailure {
-    ALGORITHM_NOT_SUPPORTED,
+    CREATION_OPTIONS_NOT_SUPPORTED,
     PASSKEY_ALREADY_EXISTS,
     OWN_SERVER_REFUSED,
     RELYING_PARTY_NOT_ALLOWED,
@@ -34,4 +34,5 @@ internal enum class PasskeyFailure : CredentialManagerFailure {
     SECRET_VALIDATION_FAILURE,
     PRF_REQUEST_NOT_SUPPORTED,
     PRF_REQUEST_INVALID,
+    PASSKEYS_DISABLED_BY_ADMINISTRATOR,
 }

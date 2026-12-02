@@ -35,6 +35,8 @@ data class PasskeyCreationOptions(
     val excludedCredentialIds: List<String>,
     val prf: PasskeyPrfRequest,
     val hasPrfAlreadyHashed: Boolean,
+    val isCrossPlatformAuthenticatorRequired: Boolean,
+    val isLargeBlobRequired: Boolean,
 ) {
     fun acceptsEs256() = algorithms.isEmpty() || Es256.COSE_ALGORITHM in algorithms
 }

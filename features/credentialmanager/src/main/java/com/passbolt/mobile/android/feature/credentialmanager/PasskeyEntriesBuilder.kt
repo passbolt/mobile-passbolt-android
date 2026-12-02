@@ -47,7 +47,7 @@ internal class PasskeyEntriesBuilder(
         return PublicKeyCredentialEntry
             .Builder(
                 context,
-                candidate.userName.ifBlank { candidate.rpId },
+                title(candidate),
                 entryPendingIntentFactory.pendingIntent(
                     kind = PASSKEY_ENTRY,
                     resourceId = resourceId,
@@ -55,7 +55,8 @@ internal class PasskeyEntriesBuilder(
                     requestCode = resourceId.hashCode(),
                 ),
                 option,
-            ).setAutoSelectAllowed(entry.isAutoSelectAllowed && biometricPromptData == null)
+            ).setDisplayName(displayName(candidate))
+            .setAutoSelectAllowed(entry.isAutoSelectAllowed && biometricPromptData == null)
             .apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     setBiometricPromptData(biometricPromptData)
@@ -83,6 +84,11 @@ internal class PasskeyEntriesBuilder(
                     setBiometricPromptData(biometricPromptData)
                 }
             }.build()
+
+    private fun title(candidate: PasskeyCandidate): String = candidate.userName.ifBlank { candidate.name.ifBlank { candidate.rpId } }
+
+    private fun displayName(candidate: PasskeyCandidate): String? =
+        candidate.name.takeIf { candidate.userName.isNotBlank() && it.isNotBlank() }
 
     private companion object {
         private const val CREATE_ENTRY_PATH = "create"

@@ -24,6 +24,7 @@ class RootRelativeJsonPathSecretPasskeyDelegateTest : KoinTest {
         assertThat(passkey.rpId).isEqualTo("example.com")
         assertThat(passkey.credentialId).isEqualTo("Y3JlZGVudGlhbC1pZC0wMQ")
         assertThat(passkey.privateKey).isEqualTo(PRIVATE_KEY)
+        assertThat(passkey.userDisplayName).isEqualTo("Ada Lovelace")
     }
 
     @Test
@@ -36,7 +37,7 @@ class RootRelativeJsonPathSecretPasskeyDelegateTest : KoinTest {
 
     @Test
     fun `read for a member of the wrong type should return null`() {
-        listOf("rp_id", "credential_id", "private_key").forEach { member ->
+        listOf("rp_id", "credential_id", "private_key", "user_display_name").forEach { member ->
             val json = """{"passkey": {"$member": {}}}"""
 
             assertWithMessage(member).that(TestModel(json).passkey).isNull()
@@ -50,6 +51,7 @@ class RootRelativeJsonPathSecretPasskeyDelegateTest : KoinTest {
         assertThat(passkey.rpId).isNull()
         assertThat(passkey.credentialId).isNull()
         assertThat(passkey.privateKey).isNull()
+        assertThat(passkey.userDisplayName).isNull()
     }
 
     @Test

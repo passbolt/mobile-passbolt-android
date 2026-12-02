@@ -27,6 +27,7 @@ import com.passbolt.mobile.android.ui.ResourceUiModel
 
 data class PasskeyCandidate(
     val resource: ResourceUiModel,
+    val name: String,
     val rpId: String,
     val credentialId: String,
     val userName: String,

@@ -63,6 +63,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailu
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_VALIDATION_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.jsonmodel.jsonModelModule
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
@@ -83,7 +84,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -98,6 +98,7 @@ class PasskeyAssertionSignerTest : KoinTest {
             modules(webAuthnModule, jsonModelModule)
         }
 
+    private val isPasskeyProviderEnabledUseCase = mock<IsPasskeyProviderEnabledUseCase>()
     private val passkeyCandidatesProvider = mock<PasskeyCandidatesProvider>()
     private val callerVerifier = mock<CallerVerifier>()
     private val secretPropertiesActionsInteractorFactory = mock<SecretPropertiesActionsInteractorFactory>()
@@ -110,8 +111,9 @@ class PasskeyAssertionSignerTest : KoinTest {
 
     @Before
     fun setUp() {
-        wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(passkey())
-        wheneverBlocking { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
+        whenever { isPasskeyProviderEnabledUseCase.execute(Unit) }.thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = true))
+        whenever { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(passkey())
+        whenever { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
         whenever(secretPropertiesActionsInteractorFactory.create(any())).thenReturn(secretPropertiesActionsInteractor)
         stubDecryptedSecret(Success(JSON_SECRET_LABEL, isSecret = true, SecretJsonModel(secretJson())))
     }
@@ -146,7 +148,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     @Test
     fun `a passkey that is no longer held locally is no longer matching before any verification or fetch`() =
         runTest {
-            wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(null)
+            whenever { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(null)
 
             assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isEqualTo(NoLongerMatching)
 
@@ -188,7 +190,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     @Test
     fun `a native caller refused for the relying party is refused as not allowed after the re-match and before the fetch`() =
         runTest {
-            wheneverBlocking { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
+            whenever { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
 
             assertThat(signer.sign(RESOURCE_ID, getRequest(), null, NATIVE_APP)).isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
 
@@ -296,7 +298,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     @Test
     fun `a passkey whose relying party id is not lower-case is no longer matching before any verification or fetch`() =
         runTest {
-            wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(passkey(relyingPartyId = "Example.com"))
+            whenever { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }.thenReturn(passkey(relyingPartyId = "Example.com"))
 
             assertThat(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER)).isEqualTo(NoLongerMatching)
 
@@ -306,7 +308,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     @Test
     fun `the user handle of the response comes from the metadata`() =
         runTest {
-            wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
+            whenever { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
                 .thenReturn(passkey(userHandle = OTHER_USER_HANDLE))
 
             val response = signedResponse(signer.sign(RESOURCE_ID, getRequest(), null, BROWSER))
@@ -499,12 +501,12 @@ class PasskeyAssertionSignerTest : KoinTest {
         }
 
     @Test
-    fun `a prf request for a passkey without seeds is signed and answered as not enabled`() =
+    fun `a prf request for a passkey without seeds is signed and answered with an empty prf result`() =
         runTest {
             val response = signedResponse(signer.sign(RESOURCE_ID, getRequest(extensions = prfExtension()), null, BROWSER))
 
             val ownClientDataHash = decodeBase64Url(response["response"].asJsonObject["clientDataJSON"].asString).sha256()
-            assertThat(response["clientExtensionResults"].asJsonObject.toString()).isEqualTo("""{"prf":{"enabled":false}}""")
+            assertThat(response["clientExtensionResults"].asJsonObject.toString()).isEqualTo("""{"prf":{}}""")
             assertThat(verifies(response, ownClientDataHash)).isTrue()
         }
 
@@ -557,7 +559,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     @Test
     fun `a caller refused for the relying party is refused as not allowed even with an invalid prf input`() =
         runTest {
-            wheneverBlocking { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
+            whenever { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
             val request = getRequest(extensions = prfExtension(eval = "***"))
 
             assertThat(signer.sign(RESOURCE_ID, request, null, NATIVE_APP)).isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
@@ -617,6 +619,7 @@ class PasskeyAssertionSignerTest : KoinTest {
         passkeySecretValidator: PasskeySecretValidator,
         passkeyPrfEvaluator: PasskeyPrfEvaluator = get<PasskeyPrfEvaluator>(),
     ) = PasskeyAssertionSigner(
+        isPasskeyProviderEnabledUseCase = isPasskeyProviderEnabledUseCase,
         passkeyRequestOptionsParser = get<PasskeyRequestOptionsParser>(),
         passkeyCandidatesProvider = passkeyCandidatesProvider,
         passkeyMatcher = PasskeyMatcher(),
@@ -635,7 +638,7 @@ class PasskeyAssertionSignerTest : KoinTest {
     private fun prfResult(response: JsonObject): JsonObject = response["clientExtensionResults"].asJsonObject["prf"].asJsonObject
 
     private fun stubDecryptedSecret(result: SecretPropertyActionResult<SecretJsonModel>) {
-        wheneverBlocking { secretPropertiesActionsInteractor.provideDecryptedSecret() }.thenReturn(flowOf(result))
+        whenever { secretPropertiesActionsInteractor.provideDecryptedSecret() }.thenReturn(flowOf(result))
     }
 
     private fun signedResponse(assertion: PasskeyAssertion): JsonObject =
@@ -677,6 +680,7 @@ class PasskeyAssertionSignerTest : KoinTest {
                     metadataKeyType = null,
                     metadataJsonModel = MetadataJsonModel(passkeyMetadata(relyingPartyId, userHandle)),
                 ),
+            name = "Example",
             rpId = relyingPartyId,
             credentialId = CREDENTIAL_ID_BASE64URL,
             userName = "alice",

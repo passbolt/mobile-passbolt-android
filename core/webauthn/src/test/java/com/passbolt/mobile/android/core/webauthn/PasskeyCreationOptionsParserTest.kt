@@ -453,6 +453,55 @@ class PasskeyCreationOptionsParserTest : KoinTest {
         assertThat((parser.parse(creationRequest(), BROWSER) as Parsed).options.hasPrfAlreadyHashed).isFalse()
     }
 
+    @Test
+    fun `a cross-platform authenticator attachment is reported and any other value is not`() {
+        val crossPlatform = creationRequest(extra = """"authenticatorSelection":{"authenticatorAttachment":"cross-platform"}""")
+
+        assertThat((parser.parse(crossPlatform, BROWSER) as Parsed).options.isCrossPlatformAuthenticatorRequired).isTrue()
+        listOf(
+            """{"authenticatorAttachment":"platform"}""",
+            """{"authenticatorAttachment":"Cross-Platform"}""",
+            """{"authenticatorAttachment":null}""",
+            """{"residentKey":"required","userVerification":"required"}""",
+            "{}",
+            "null",
+        ).forEach { selection ->
+            val options = (parser.parse(creationRequest(extra = """"authenticatorSelection":$selection"""), BROWSER) as Parsed).options
+
+            assertWithMessage(selection).that(options.isCrossPlatformAuthenticatorRequired).isFalse()
+        }
+        assertThat((parser.parse(creationRequest(), BROWSER) as Parsed).options.isCrossPlatformAuthenticatorRequired).isFalse()
+    }
+
+    @Test
+    fun `an authenticatorSelection that is not an object makes the request malformed`() {
+        assertThat(parser.parse(creationRequest(extra = """"authenticatorSelection":true"""), BROWSER)).isEqualTo(Malformed)
+        assertThat(parser.parse(creationRequest(extra = """"authenticatorSelection":[]"""), BROWSER)).isEqualTo(Malformed)
+    }
+
+    @Test
+    fun `a required large blob is reported and any other large blob input is not`() {
+        val required = creationRequest(extra = """"extensions":{"largeBlob":{"support":"required"},"prf":{}}""")
+        val options = (parser.parse(required, BROWSER) as Parsed).options
+
+        assertThat(options.isLargeBlobRequired).isTrue()
+        assertThat(options.prf).isInstanceOf(Requested::class.java)
+        listOf(
+            """{"largeBlob":{"support":"preferred"}}""",
+            """{"largeBlob":{"support":"REQUIRED"}}""",
+            """{"largeBlob":{"support":true}}""",
+            """{"largeBlob":{}}""",
+            """{"largeBlob":"required"}""",
+            """{"largeBlob":null}""",
+            "{}",
+        ).forEach { extensions ->
+            val parsed = (parser.parse(creationRequest(extra = """"extensions":$extensions"""), BROWSER) as Parsed).options
+
+            assertWithMessage(extensions).that(parsed.isLargeBlobRequired).isFalse()
+        }
+        assertThat((parser.parse(creationRequest(), BROWSER) as Parsed).options.isLargeBlobRequired).isFalse()
+    }
+
     private fun prfOf(extensions: String): PasskeyPrfRequest =
         (parser.parse(creationRequest(extra = """"extensions":$extensions"""), BROWSER) as Parsed).options.prf
 

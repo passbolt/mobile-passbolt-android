@@ -40,8 +40,9 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PasswordSavedResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerResponse.PublicKeyResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -86,13 +87,15 @@ internal class ReturnPasskeyAssertion(
 
     private fun getCredentialException(failure: PasskeyFailure): GetCredentialException =
         when (failure) {
-            RELYING_PARTY_NOT_ALLOWED -> GetPublicKeyCredentialDomException(NotAllowedError())
+            RELYING_PARTY_NOT_ALLOWED,
+            PASSKEYS_DISABLED_BY_ADMINISTRATOR,
+            -> GetPublicKeyCredentialDomException(NotAllowedError())
             PRF_REQUEST_NOT_SUPPORTED -> GetPublicKeyCredentialDomException(NotSupportedError())
             PRF_REQUEST_INVALID -> GetPublicKeyCredentialDomException(SyntaxError())
             SECRET_FETCH_FAILURE,
             SECRET_DECRYPTION_FAILURE,
             SECRET_VALIDATION_FAILURE,
-            ALGORITHM_NOT_SUPPORTED,
+            CREATION_OPTIONS_NOT_SUPPORTED,
             PASSKEY_ALREADY_EXISTS,
             OWN_SERVER_REFUSED,
             PASSKEY_SAVE_FAILED,

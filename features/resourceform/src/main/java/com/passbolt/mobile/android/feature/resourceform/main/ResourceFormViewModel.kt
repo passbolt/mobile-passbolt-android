@@ -394,7 +394,20 @@ class ResourceFormViewModel(
                     )
                 }
             }
-            CUSTOM_FIELDS, PASSKEY -> {
+            PASSKEY -> {
+                updateViewState {
+                    copy(
+                        passkeyData =
+                            PasskeyData(
+                                relyingPartyId = resourceMetadata.passkey?.rpId.orEmpty(),
+                                username = resourceMetadata.username.orEmpty(),
+                                website = resourceMetadata.getMainUri(contentType),
+                                displayName = resourceSecret.passkey?.userDisplayName.orEmpty(),
+                            ),
+                    )
+                }
+            }
+            CUSTOM_FIELDS -> {
                 // no leading form to setup
             }
             STANDALONE_NOTE -> {

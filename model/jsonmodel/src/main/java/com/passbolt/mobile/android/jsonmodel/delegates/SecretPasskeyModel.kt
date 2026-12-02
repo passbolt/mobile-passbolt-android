@@ -9,4 +9,6 @@ class SecretPasskeyModel(
     val credentialId: String?,
     @SerializedName("private_key")
     val privateKey: String?,
+    @SerializedName("user_display_name")
+    val userDisplayName: String?,
 )

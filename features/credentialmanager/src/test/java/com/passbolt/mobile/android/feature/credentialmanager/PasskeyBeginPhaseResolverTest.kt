@@ -33,7 +33,12 @@ import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDataUseCase
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.AlgorithmNotSupported
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.CrossPlatformAuthenticatorRequired
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.LargeBlobRequired
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIsOwnServer
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyTypeOfferedUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
@@ -56,7 +61,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 import java.time.ZonedDateTime
 
 class PasskeyBeginPhaseResolverTest : KoinTest {
@@ -67,6 +71,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
             modules(
                 module {
                     single { mock<IsPasskeyTypeOfferedUseCase>() }
+                    single { mock<IsPasskeyProviderEnabledUseCase>() }
                     single { mock<GetSelectedAccountDataUseCase>() }
                     single { mock<ResourceAccessInteractor>() }
                     single { mock<PasskeyMatchCriteriaParser>() }
@@ -79,6 +84,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         }
 
     private val isPasskeyTypeOfferedUseCase: IsPasskeyTypeOfferedUseCase by inject()
+    private val isPasskeyProviderEnabledUseCase: IsPasskeyProviderEnabledUseCase by inject()
     private val getSelectedAccountDataUseCase: GetSelectedAccountDataUseCase by inject()
     private val resourceAccessInteractor: ResourceAccessInteractor by inject()
     private val passkeyMatchCriteriaParser: PasskeyMatchCriteriaParser by inject()
@@ -89,10 +95,11 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
 
     @Before
     fun setUp() {
-        wheneverBlocking { isPasskeyTypeOfferedUseCase.execute(Unit) }
+        whenever { isPasskeyTypeOfferedUseCase.execute(Unit) }
             .thenReturn(IsPasskeyTypeOfferedUseCase.Output(isOffered = true))
+        whenever { isPasskeyProviderEnabledUseCase.execute(Unit) }.thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = true))
         whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData(email = ACCOUNT_EMAIL))
-        wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
+        whenever { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
         whenever(ownServerMatcher.matches(any())).thenReturn(false)
         whenever(passkeyCreationRequestChecker.check(any(), any())).thenReturn(Accepted(mock()))
     }
@@ -107,6 +114,27 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
             assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
             verify(passkeyCandidatesProvider, never()).passkeysMatching(any())
             verifyNoInteractions(passkeyCreationRequestChecker)
+        }
+
+    @Test
+    fun `passkeys turned off by the administrator give no entries and the local passkeys are not consulted`() =
+        runTest {
+            whenever(isPasskeyProviderEnabledUseCase.execute(Unit))
+                .thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = false))
+
+            assertThat(resolver.passkeyEntries(listOf(OPTION_A, OPTION_B), CALLER)).isEmpty()
+            verifyNoInteractions(passkeyMatchCriteriaParser, passkeyCandidatesProvider)
+        }
+
+    @Test
+    fun `passkeys turned off by the administrator give no create entry and the request is not checked`() =
+        runTest {
+            whenever(isPasskeyProviderEnabledUseCase.execute(Unit))
+                .thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = false))
+
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, CALLER)).isNull()
+            assertThat(resolver.createEntryAccountEmail(CREATION_REQUEST, caller = null)).isNull()
+            verifyNoInteractions(passkeyCreationRequestChecker, resourceAccessInteractor)
         }
 
     @Test
@@ -199,6 +227,10 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
         runTest {
             listOf(
                 RelyingPartyIdIsPublicSuffix,
+                AlgorithmNotSupported,
+                CrossPlatformAuthenticatorRequired,
+                LargeBlobRequired,
+                RelyingPartyIsOwnServer,
                 PasskeyCreationRequestCheck.Malformed,
                 PasskeyCreationRequestCheck.RelyingPartyIdMissing,
             ).forEach { check ->
@@ -247,6 +279,7 @@ class PasskeyBeginPhaseResolverTest : KoinTest {
     private fun candidate(resourceId: String) =
         PasskeyCandidate(
             resource = resource(resourceId),
+            name = "Example",
             rpId = "example.com",
             credentialId = CREDENTIAL_A,
             userName = "",

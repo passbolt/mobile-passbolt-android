@@ -33,11 +33,13 @@ import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDat
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.NotAccepted
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyTypeOfferedUseCase
 import timber.log.Timber
 
 class PasskeyBeginPhaseResolver(
     private val isPasskeyTypeOfferedUseCase: IsPasskeyTypeOfferedUseCase,
+    private val isPasskeyProviderEnabledUseCase: IsPasskeyProviderEnabledUseCase,
     private val getSelectedAccountDataUseCase: GetSelectedAccountDataUseCase,
     private val resourceAccessInteractor: ResourceAccessInteractor,
     private val passkeyMatchCriteriaParser: PasskeyMatchCriteriaParser,
@@ -49,7 +51,7 @@ class PasskeyBeginPhaseResolver(
         options: List<PasskeyGetOption>,
         caller: WebAuthnCaller,
     ): List<PasskeyEntry> =
-        if (isPasskeyTypeOffered()) {
+        if (arePasskeysOffered()) {
             options.flatMap { entriesFor(it, caller) }
         } else {
             emptyList()
@@ -59,7 +61,7 @@ class PasskeyBeginPhaseResolver(
         requestJson: String,
         caller: WebAuthnCaller?,
     ): String? =
-        if (isPasskeyTypeOffered() && isCreationRequestAccepted(requestJson, caller) && canCreateAtRoot()) {
+        if (arePasskeysOffered() && isCreationRequestAccepted(requestJson, caller) && canCreateAtRoot()) {
             selectedAccountEmail()
         } else {
             null
@@ -130,5 +132,9 @@ class PasskeyBeginPhaseResolver(
         return matching.map { PasskeyEntry(option.id, it, isAutoSelectAllowed) }
     }
 
+    private suspend fun arePasskeysOffered(): Boolean = isPasskeyTypeOffered() && isPasskeyProviderEnabled()
+
     private suspend fun isPasskeyTypeOffered(): Boolean = isPasskeyTypeOfferedUseCase.execute(Unit).isOffered
+
+    private suspend fun isPasskeyProviderEnabled(): Boolean = isPasskeyProviderEnabledUseCase.execute(Unit).isEnabled
 }

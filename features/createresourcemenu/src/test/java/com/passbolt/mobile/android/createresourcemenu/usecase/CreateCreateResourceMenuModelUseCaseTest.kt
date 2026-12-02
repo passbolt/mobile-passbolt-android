@@ -110,6 +110,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                         arePasswordPoliciesAvailable = true,
                         canUpdatePasswordPolicies = true,
                         isV5MetadataAvailable = true,
+                        isPasskeyProviderEnabled = true,
                     ),
                 )
         }
@@ -133,6 +134,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = true,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }
@@ -160,6 +162,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = true,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }

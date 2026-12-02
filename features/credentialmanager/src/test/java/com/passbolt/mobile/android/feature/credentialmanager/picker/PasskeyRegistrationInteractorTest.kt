@@ -33,8 +33,9 @@ import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateAction
 import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyDeleted
 import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateActionResult.MetadataKeyModified
 import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -46,6 +47,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegis
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
 import com.passbolt.mobile.android.ui.TrustedKeyDeletedModel
 import kotlinx.coroutines.flow.flowOf
@@ -92,7 +94,7 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         runTest {
             val registration = interactor.register(creationRequest(algorithms = listOf(RS256)), BROWSER)
 
-            assertThat(registration).isEqualTo(Refused(ALGORITHM_NOT_SUPPORTED))
+            assertThat(registration).isEqualTo(Refused(CREATION_OPTIONS_NOT_SUPPORTED))
             verifyNoInteractions(
                 callerVerifier,
                 ownServerMatcher,
@@ -104,14 +106,13 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         }
 
     @Test
-    fun `a native caller refused by asset links is refused before the own host rule`() =
+    fun `a native caller refused by asset links is refused before the excluded credentials are checked`() =
         runTest {
             whenever { callerVerifier.isAllowed(RP_ID, NATIVE_APP) }.thenReturn(false)
 
             assertThat(interactor.register(creationRequest(), NATIVE_APP)).isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
 
             verifyNoInteractions(
-                ownServerMatcher,
                 passkeyCandidatesProvider,
                 resourceAccessInteractor,
                 passkeyKeyMaterialGenerator,
@@ -120,14 +121,15 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         }
 
     @Test
-    fun `a relying party equal to the selected account host is refused before the excluded credentials are checked`() =
+    fun `a relying party equal to the selected account host is refused before the caller is verified`() =
         runTest {
             whenever(ownServerMatcher.matches(RP_ID)).thenReturn(true)
 
-            val registration = interactor.register(creationRequest(), BROWSER)
+            val registration = interactor.register(creationRequest(), NATIVE_APP)
 
             assertThat(registration).isEqualTo(Refused(OWN_SERVER_REFUSED))
             verifyNoInteractions(
+                callerVerifier,
                 passkeyCandidatesProvider,
                 resourceAccessInteractor,
                 passkeyKeyMaterialGenerator,
@@ -234,12 +236,30 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         }
 
     @Test
+    fun `passkeys turned off by the administrator refuse the registration before the request is checked`() =
+        runTest {
+            whenever { isPasskeyProviderEnabledUseCase.execute(Unit) }
+                .thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = false))
+
+            assertThat(interactor.register(creationRequest(), BROWSER)).isEqualTo(Refused(PASSKEYS_DISABLED_BY_ADMINISTRATOR))
+            assertThat(interactor.register("{", NATIVE_APP)).isEqualTo(Refused(PASSKEYS_DISABLED_BY_ADMINISTRATOR))
+
+            verifyNoInteractions(
+                callerVerifier,
+                ownServerMatcher,
+                passkeyCandidatesProvider,
+                resourceAccessInteractor,
+                passkeyKeyMaterialGenerator,
+                resourceCreateActionsInteractor,
+            )
+        }
+
+    @Test
     fun `a request the checks accept gives no early refusal and nothing is verified, generated or created`() {
         assertThat(interactor.requestRefusal(creationRequest(), BROWSER)).isNull()
 
         verifyNoInteractions(
             callerVerifier,
-            ownServerMatcher,
             passkeyCandidatesProvider,
             resourceAccessInteractor,
             passkeyKeyMaterialGenerator,
@@ -253,6 +273,41 @@ internal class PasskeyRegistrationInteractorTest : PasskeyRegistrationInteractor
         assertThat(interactor.requestRefusal(creationRequest(rpId = null), NATIVE_APP)).isEqualTo(Refused(RELYING_PARTY_NOT_ALLOWED))
         assertThat(interactor.requestRefusal(creationRequest(rpId = "192.168.0.1"), BROWSER)).isEqualTo(MalformedRequest)
         assertThat(interactor.requestRefusal("{", BROWSER)).isEqualTo(MalformedRequest)
+
+        verifyNoInteractions(callerVerifier, passkeyKeyMaterialGenerator, resourceCreateActionsInteractor)
+    }
+
+    @Test
+    fun `a request for a cross-platform authenticator or with a required large blob is refused and nothing is created`() =
+        runTest {
+            listOf(
+                creationRequestWith("authenticatorSelection", """{"authenticatorAttachment":"cross-platform"}"""),
+                creationRequestWith("extensions", """{"largeBlob":{"support":"required"}}"""),
+            ).forEach { request ->
+                assertThat(interactor.requestRefusal(request, BROWSER)).isEqualTo(Refused(CREATION_OPTIONS_NOT_SUPPORTED))
+                assertThat(interactor.register(request, BROWSER)).isEqualTo(Refused(CREATION_OPTIONS_NOT_SUPPORTED))
+            }
+            verifyNoInteractions(callerVerifier, passkeyKeyMaterialGenerator, resourceCreateActionsInteractor)
+        }
+
+    private fun creationRequestWith(
+        member: String,
+        value: String,
+    ): String =
+        JsonParser
+            .parseString(creationRequest())
+            .asJsonObject
+            .apply { add(member, JsonParser.parseString(value)) }
+            .toString()
+
+    @Test
+    fun `the early refusal covers a request that accepts no ES256 and a request for the selected account host`() {
+        whenever(ownServerMatcher.matches("passbolt.example.com")).thenReturn(true)
+
+        assertThat(interactor.requestRefusal(creationRequest(algorithms = listOf(RS256)), BROWSER))
+            .isEqualTo(Refused(CREATION_OPTIONS_NOT_SUPPORTED))
+        assertThat(interactor.requestRefusal(creationRequest(rpId = "passbolt.example.com"), BROWSER))
+            .isEqualTo(Refused(OWN_SERVER_REFUSED))
 
         verifyNoInteractions(callerVerifier, passkeyKeyMaterialGenerator, resourceCreateActionsInteractor)
     }

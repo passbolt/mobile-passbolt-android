@@ -26,8 +26,9 @@ package com.passbolt.mobile.android.feature.credentialmanager.picker
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -48,7 +49,7 @@ class PasskeyFailureMessageTest {
     fun everyFailureHasTheToastOfTheErrorTable() {
         val expected =
             mapOf(
-                ALGORITHM_NOT_SUPPORTED to LocalizationR.string.credential_manager_algorithm_not_supported,
+                CREATION_OPTIONS_NOT_SUPPORTED to LocalizationR.string.credential_manager_algorithm_not_supported,
                 PASSKEY_ALREADY_EXISTS to LocalizationR.string.credential_manager_passkey_already_exists,
                 OWN_SERVER_REFUSED to LocalizationR.string.credential_manager_own_server_refused,
                 RELYING_PARTY_NOT_ALLOWED to LocalizationR.string.credential_manager_relying_party_not_allowed,
@@ -58,6 +59,7 @@ class PasskeyFailureMessageTest {
                 SECRET_VALIDATION_FAILURE to LocalizationR.string.common_fetch_failure,
                 PRF_REQUEST_NOT_SUPPORTED to LocalizationR.string.credential_manager_prf_request_invalid,
                 PRF_REQUEST_INVALID to LocalizationR.string.credential_manager_prf_request_invalid,
+                PASSKEYS_DISABLED_BY_ADMINISTRATOR to LocalizationR.string.credential_manager_passkeys_disabled_by_administrator,
             )
 
         assertThat(expected.keys).containsExactlyElementsIn(PasskeyFailure.entries)

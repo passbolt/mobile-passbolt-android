@@ -37,4 +37,12 @@ sealed interface PasskeyCreationRequestCheck {
     data object RelyingPartyIdMissing : NotAccepted
 
     data object RelyingPartyIdIsPublicSuffix : NotAccepted
+
+    data object AlgorithmNotSupported : NotAccepted
+
+    data object CrossPlatformAuthenticatorRequired : NotAccepted
+
+    data object LargeBlobRequired : NotAccepted
+
+    data object RelyingPartyIsOwnServer : NotAccepted
 }

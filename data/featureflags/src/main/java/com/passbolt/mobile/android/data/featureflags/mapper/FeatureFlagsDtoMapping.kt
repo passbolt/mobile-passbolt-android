@@ -41,6 +41,7 @@ internal fun SettingsResponseDto.toDomain(): FeatureFlags {
             arePasswordPoliciesAvailable = it.plugins.passwordPolicies?.enabled ?: defaults.arePasswordPoliciesAvailable,
             canUpdatePasswordPolicies = it.plugins.passwordPoliciesUpdate?.enabled ?: defaults.canUpdatePasswordPolicies,
             isV5MetadataAvailable = it.plugins.metadata?.enabled ?: defaults.isV5MetadataAvailable,
+            isPasskeyProviderEnabled = it.plugins.passkeys?.interceptionEnabled ?: defaults.isPasskeyProviderEnabled,
         )
     }
 }
