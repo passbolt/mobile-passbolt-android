@@ -56,12 +56,12 @@ class FeatureFlagsDtoMappingTest {
 
     @Test
     fun `a server without the passkeys plugin leaves the passkey provider on`() {
-        val featureFlags = settings(passkeys = null).toDomain()
+        val featureFlags = settings(passkeyResourceTypes = null).toDomain()
 
         assertThat(featureFlags.isPasskeyProviderEnabled).isTrue()
     }
 
-    private fun settings(passkeys: PasskeysPluginDto?): SettingsResponseDto =
+    private fun settings(passkeyResourceTypes: PasskeysPluginDto?): SettingsResponseDto =
         SettingsResponseDto(
             passboltSettings =
                 PassboltSettingsDto(
@@ -81,7 +81,7 @@ class FeatureFlagsDtoMappingTest {
                             passwordPolicies = null,
                             passwordPoliciesUpdate = null,
                             metadata = null,
-                            passkeys = passkeys,
+                            passkeyResourceTypes = passkeyResourceTypes,
                         ),
                 ),
         )

@@ -29,6 +29,7 @@ import com.passbolt.mobile.android.data.resourcetypes.mapper.toEntity
 import com.passbolt.mobile.android.database.DatabaseProvider
 import com.passbolt.mobile.android.domain.resourcetypes.ResourceTypesLocalDataSource
 import com.passbolt.mobile.android.domain.resourcetypes.model.ResourceType
+import timber.log.Timber
 import java.util.UUID
 
 internal class ResourceTypesLocalDataSourceImpl(
@@ -53,7 +54,9 @@ internal class ResourceTypesLocalDataSourceImpl(
         // Types are static; rewriting them invalidates every query that JOINs ResourceType (the whole
         // home list) and jumps the scroll, so skip the write when nothing changed.
         if (resourceTypesDao.getAll().toSet() != entities.toSet()) {
+            Timber.d("Resource types changed, storing the %d types listed by the server", entities.size)
             resourceTypesDao.upsertAll(entities)
+            resourceTypesDao.deleteAllExcept(entities.map { it.resourceTypeId })
         }
     }
 

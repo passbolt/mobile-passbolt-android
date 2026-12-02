@@ -32,38 +32,38 @@ class PasskeysPluginDtoParsingTest {
 
     @Test
     fun `interception enabled is read as true`() {
-        val plugins = parse("""{"passkeys":{"userVerificationPolicy":"strict","interceptionEnabled":true}}""")
+        val plugins = parse("""{"passkeyResourceTypes":{"userVerificationPolicy":"strict","interceptionEnabled":true}}""")
 
-        assertThat(plugins.passkeys?.interceptionEnabled).isTrue()
+        assertThat(plugins.passkeyResourceTypes?.interceptionEnabled).isTrue()
     }
 
     @Test
     fun `interception disabled is read as false`() {
-        val plugins = parse("""{"passkeys":{"userVerificationPolicy":"strict","interceptionEnabled":false}}""")
+        val plugins = parse("""{"passkeyResourceTypes":{"userVerificationPolicy":"strict","interceptionEnabled":false}}""")
 
-        assertThat(plugins.passkeys?.interceptionEnabled).isFalse()
+        assertThat(plugins.passkeyResourceTypes?.interceptionEnabled).isFalse()
     }
 
     @Test
     fun `a server that sends no passkeys plugin gives no passkeys settings`() {
         val plugins = parse("""{"folders":{"enabled":true}}""")
 
-        assertThat(plugins.passkeys).isNull()
+        assertThat(plugins.passkeyResourceTypes).isNull()
     }
 
     @Test
     fun `a passkeys plugin without the interception member gives no value`() {
-        val plugins = parse("""{"passkeys":{"userVerificationPolicy":"strict"}}""")
+        val plugins = parse("""{"passkeyResourceTypes":{"userVerificationPolicy":"strict"}}""")
 
-        assertThat(plugins.passkeys).isNotNull()
-        assertThat(plugins.passkeys?.interceptionEnabled).isNull()
+        assertThat(plugins.passkeyResourceTypes).isNotNull()
+        assertThat(plugins.passkeyResourceTypes?.interceptionEnabled).isNull()
     }
 
     @Test
     fun `a null interception member gives no value`() {
-        val plugins = parse("""{"passkeys":{"interceptionEnabled":null}}""")
+        val plugins = parse("""{"passkeyResourceTypes":{"interceptionEnabled":null}}""")
 
-        assertThat(plugins.passkeys?.interceptionEnabled).isNull()
+        assertThat(plugins.passkeyResourceTypes?.interceptionEnabled).isNull()
     }
 
     private fun parse(pluginsJson: String): PluginsDto = gson.fromJson(pluginsJson, PluginsDto::class.java)
