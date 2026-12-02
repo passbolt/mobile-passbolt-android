@@ -59,6 +59,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.OwnServerMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestChecker
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.jsonmodel.jsonModelModule
 import com.passbolt.mobile.android.serializers.jsonschema.SchemaEntity
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
@@ -92,6 +93,7 @@ internal abstract class PasskeyRegistrationInteractorTestSetup : KoinTest {
             modules(webAuthnModule, jsonModelModule)
         }
 
+    protected val isPasskeyProviderEnabledUseCase = mock<IsPasskeyProviderEnabledUseCase>()
     protected val callerVerifier = mock<CallerVerifier>()
     protected val ownServerMatcher = mock<OwnServerMatcher>()
     protected val passkeyCandidatesProvider = mock<PasskeyCandidatesProvider>()
@@ -111,9 +113,10 @@ internal abstract class PasskeyRegistrationInteractorTestSetup : KoinTest {
 
     protected fun interactor(passkeyPrfEvaluator: PasskeyPrfEvaluator) =
         PasskeyRegistrationInteractor(
-            passkeyCreationRequestChecker = PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), TestPublicSuffixChecker()),
+            isPasskeyProviderEnabledUseCase = isPasskeyProviderEnabledUseCase,
+            passkeyCreationRequestChecker =
+                PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), TestPublicSuffixChecker(), ownServerMatcher),
             callerVerifier = callerVerifier,
-            ownServerMatcher = ownServerMatcher,
             passkeyCandidatesProvider = passkeyCandidatesProvider,
             resourceAccessInteractor = resourceAccessInteractor,
             passkeyKeyMaterialGenerator = passkeyKeyMaterialGenerator,
@@ -125,6 +128,7 @@ internal abstract class PasskeyRegistrationInteractorTestSetup : KoinTest {
 
     @Before
     fun setUp() {
+        whenever { isPasskeyProviderEnabledUseCase.execute(Unit) }.thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = true))
         whenever { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
         whenever(ownServerMatcher.matches(any())).thenReturn(false)
         whenever { passkeyCandidatesProvider.passkeysMatching(any()) }.thenReturn(emptyList())

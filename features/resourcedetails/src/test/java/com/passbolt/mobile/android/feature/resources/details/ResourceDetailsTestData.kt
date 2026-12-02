@@ -116,6 +116,7 @@ internal val DEFAULT_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = true,
         canUpdatePasswordPolicies = true,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val DEFAULT_RBAC =

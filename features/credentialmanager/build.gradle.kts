@@ -28,6 +28,8 @@ dependencies {
     implementation(project(":auth-domain"))
     implementation(project(":encryptedstorage"))
     implementation(project(":envinfo"))
+    implementation(project(":featureflags-domain"))
+    implementation(project(":entity"))
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin)

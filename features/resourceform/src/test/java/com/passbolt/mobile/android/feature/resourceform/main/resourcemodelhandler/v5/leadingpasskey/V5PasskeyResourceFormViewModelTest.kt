@@ -14,6 +14,7 @@ import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceU
 import com.passbolt.mobile.android.domain.secrets.model.SecretJsonModel
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.resourceform.main.DEFAULT_METADATA_TYPES_SETTINGS
+import com.passbolt.mobile.android.feature.resourceform.main.PasskeyData
 import com.passbolt.mobile.android.feature.resourceform.main.PasswordData
 import com.passbolt.mobile.android.feature.resourceform.main.ResourceFormIntent.AdditionalUrisResult
 import com.passbolt.mobile.android.feature.resourceform.main.ResourceFormIntent.AppearanceResult
@@ -141,7 +142,7 @@ class V5PasskeyResourceFormViewModelTest : KoinTest {
     }
 
     @Test
-    fun `passkey edit mode shows the name and no leading form`() =
+    fun `passkey edit mode shows the name and the read-only passkey values`() =
         runTest {
             val viewModel = editModeViewModel()
 
@@ -150,6 +151,15 @@ class V5PasskeyResourceFormViewModelTest : KoinTest {
             val state = viewModel.viewState.value
             assertThat(state.leadingContentType).isEqualTo(LeadingContentType.PASSKEY)
             assertThat(state.name).isEqualTo(PASSKEY_NAME)
+            assertThat(state.passkeyData)
+                .isEqualTo(
+                    PasskeyData(
+                        relyingPartyId = "example.com",
+                        username = "ada@example.com",
+                        website = "https://example.com",
+                        displayName = "Ada Lovelace",
+                    ),
+                )
             assertThat(state.passwordData).isEqualTo(PasswordData())
             assertThat(state.isPrimaryButtonVisible).isTrue()
             assertThat(state.showUpgradePanel).isFalse()

@@ -243,6 +243,7 @@
     <string name="credential_manager_passkey_already_exists">A passkey for this account already exists in Passbolt</string>
     <string name="credential_manager_passkey_save_failed">The passkey could not be saved</string>
     <string name="credential_manager_prf_request_invalid">This app sent an invalid passkey request</string>
+    <string name="credential_manager_passkeys_disabled_by_administrator">Passkeys are turned off by your administrator</string>
     <string name="credential_manager_saving_password">Saving password</string>
     <string name="credential_manager_password_save_failed">The password could not be saved</string>
     <string name="credential_manager_password_missing">This item has no password</string>
@@ -378,6 +379,7 @@
     <string name="resource_form_enter_uri">Enter URI</string>
     <string name="resource_form_username">Username</string>
     <string name="resource_form_enter_username">Enter username</string>
+    <string name="resource_form_passkey_display_name">Display name</string>
     <string name="resource_form_totp">TOTP</string>
     <string name="resource_form_totp_secret">Secret</string>
     <string name="resource_form_totp_url">URL</string>

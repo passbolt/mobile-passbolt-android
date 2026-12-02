@@ -24,8 +24,9 @@
 package com.passbolt.mobile.android.feature.credentialmanager.picker
 
 import android.content.Context
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -55,7 +56,7 @@ internal fun getPasskeyFailureMessage(
 ): String =
     context.getString(
         when (failure) {
-            ALGORITHM_NOT_SUPPORTED -> LocalizationR.string.credential_manager_algorithm_not_supported
+            CREATION_OPTIONS_NOT_SUPPORTED -> LocalizationR.string.credential_manager_algorithm_not_supported
             PASSKEY_ALREADY_EXISTS -> LocalizationR.string.credential_manager_passkey_already_exists
             OWN_SERVER_REFUSED -> LocalizationR.string.credential_manager_own_server_refused
             RELYING_PARTY_NOT_ALLOWED -> LocalizationR.string.credential_manager_relying_party_not_allowed
@@ -66,6 +67,7 @@ internal fun getPasskeyFailureMessage(
             PRF_REQUEST_NOT_SUPPORTED,
             PRF_REQUEST_INVALID,
             -> LocalizationR.string.credential_manager_prf_request_invalid
+            PASSKEYS_DISABLED_BY_ADMINISTRATOR -> LocalizationR.string.credential_manager_passkeys_disabled_by_administrator
         },
     )
 

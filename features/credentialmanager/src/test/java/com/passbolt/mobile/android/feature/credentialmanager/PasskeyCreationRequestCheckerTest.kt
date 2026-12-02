@@ -31,15 +31,22 @@ import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.Browser
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.NativeApp
 import com.passbolt.mobile.android.core.webauthn.webAuthnModule
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.AlgorithmNotSupported
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.CrossPlatformAuthenticatorRequired
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.LargeBlobRequired
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Malformed
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdMissing
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIsOwnServer
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.logger.Level
 import org.koin.test.KoinTest
 import org.koin.test.KoinTestRule
 import org.koin.test.get
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 
 class PasskeyCreationRequestCheckerTest : KoinTest {
     @get:Rule
@@ -49,6 +56,7 @@ class PasskeyCreationRequestCheckerTest : KoinTest {
             modules(webAuthnModule)
         }
 
+    private val ownServerMatcher = mock<OwnServerMatcher>()
     private val lookedUpHosts = mutableListOf<String>()
 
     private val checker by lazy {
@@ -59,7 +67,7 @@ class PasskeyCreationRequestCheckerTest : KoinTest {
     }
 
     private fun checkerWith(publicSuffixChecker: PublicSuffixChecker) =
-        PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), publicSuffixChecker)
+        PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), publicSuffixChecker, ownServerMatcher)
 
     @Test
     fun `a request for a host under a public suffix is accepted with its parsed options`() {
@@ -117,10 +125,93 @@ class PasskeyCreationRequestCheckerTest : KoinTest {
         assertThat(failingLookup.check(creationRequest("example.com"), NATIVE_APP)).isEqualTo(RelyingPartyIdIsPublicSuffix)
     }
 
-    private fun creationRequest(rpId: String) = """{"rp":{"id":"$rpId"},"user":{"id":"dXNlci0x"},"challenge":"AAECAw"}"""
+    @Test
+    fun `a request that accepts no ES256 algorithm is refused and the own server is not looked at`() {
+        val check = checker.check(creationRequest("example.com", algorithms = listOf(RS256, EDDSA)), NATIVE_APP)
+
+        assertThat(check).isEqualTo(AlgorithmNotSupported)
+        verifyNoInteractions(ownServerMatcher)
+    }
+
+    @Test
+    fun `a request with ES256 among its algorithms or with no algorithm at all is accepted`() {
+        assertThat(checker.check(creationRequest("example.com", algorithms = listOf(RS256, ES256)), NATIVE_APP))
+            .isInstanceOf(Accepted::class.java)
+        assertThat(checker.check(creationRequest("example.com", algorithms = emptyList()), NATIVE_APP))
+            .isInstanceOf(Accepted::class.java)
+    }
+
+    @Test
+    fun `a request for a cross-platform authenticator is refused and the own server is not looked at`() {
+        val request = creationRequest("example.com", extra = ""","authenticatorSelection":{"authenticatorAttachment":"cross-platform"}""")
+
+        assertThat(checker.check(request, NATIVE_APP)).isEqualTo(CrossPlatformAuthenticatorRequired)
+        verifyNoInteractions(ownServerMatcher)
+    }
+
+    @Test
+    fun `a request that requires a large blob is refused and the own server is not looked at`() {
+        val request = creationRequest("example.com", extra = ""","extensions":{"largeBlob":{"support":"required"}}""")
+
+        assertThat(checker.check(request, NATIVE_APP)).isEqualTo(LargeBlobRequired)
+        verifyNoInteractions(ownServerMatcher)
+    }
+
+    @Test
+    fun `a request for a platform authenticator or with a preferred large blob is accepted`() {
+        listOf(
+            ""","authenticatorSelection":{"authenticatorAttachment":"platform"}""",
+            ""","authenticatorSelection":{"residentKey":"required"}""",
+            ""","extensions":{"largeBlob":{"support":"preferred"}}""",
+        ).forEach { extra ->
+            assertWithMessage(extra)
+                .that(checker.check(creationRequest("example.com", extra = extra), NATIVE_APP))
+                .isInstanceOf(Accepted::class.java)
+        }
+    }
+
+    @Test
+    fun `a missing ES256 algorithm is reported before the cross-platform authenticator and the large blob`() {
+        val extra =
+            ""","authenticatorSelection":{"authenticatorAttachment":"cross-platform"}""" +
+                ""","extensions":{"largeBlob":{"support":"required"}}"""
+
+        assertThat(checker.check(creationRequest("example.com", algorithms = listOf(RS256), extra = extra), NATIVE_APP))
+            .isEqualTo(AlgorithmNotSupported)
+        assertThat(checker.check(creationRequest("example.com", extra = extra), NATIVE_APP))
+            .isEqualTo(CrossPlatformAuthenticatorRequired)
+    }
+
+    @Test
+    fun `a relying party that is the selected account's server is refused`() {
+        whenever(ownServerMatcher.matches("passbolt.example.com")).thenReturn(true)
+
+        assertThat(checker.check(creationRequest("passbolt.example.com"), NATIVE_APP)).isEqualTo(RelyingPartyIsOwnServer)
+        assertThat(checker.check(creationRequest("example.com"), NATIVE_APP)).isInstanceOf(Accepted::class.java)
+    }
+
+    @Test
+    fun `a public suffix is reported before the algorithms and the own server are looked at`() {
+        val check = checker.check(creationRequest("github.io", algorithms = listOf(RS256)), NATIVE_APP)
+
+        assertThat(check).isEqualTo(RelyingPartyIdIsPublicSuffix)
+        verifyNoInteractions(ownServerMatcher)
+    }
+
+    private fun creationRequest(
+        rpId: String,
+        algorithms: List<Int> = listOf(ES256),
+        extra: String = "",
+    ): String {
+        val parameters = algorithms.joinToString(",") { """{"type":"public-key","alg":$it}""" }
+        return """{"rp":{"id":"$rpId"},"user":{"id":"dXNlci0x"},"challenge":"AAECAw","pubKeyCredParams":[$parameters]$extra}"""
+    }
 
     private companion object {
         private const val CREATION_REQUEST_WITHOUT_RP_ID = """{"rp":{"name":"Example"},"user":{"id":"dXNlci0x"},"challenge":"AAECAw"}"""
+        private const val ES256 = -7
+        private const val RS256 = -257
+        private const val EDDSA = -8
         private val LISTED_SUFFIXES = setOf("com", "co.uk", "github.io")
         private val NATIVE_APP = NativeApp("com.example.app", "apk-key-hash")
     }

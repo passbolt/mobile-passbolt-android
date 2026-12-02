@@ -95,6 +95,7 @@ internal val DEFAULT_TEST_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = false,
         canUpdatePasswordPolicies = false,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val mockGetPasswordPoliciesUseCase = mock<GetPasswordPoliciesUseCase>()
@@ -136,6 +137,7 @@ internal val DEFAULT_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = false,
         canUpdatePasswordPolicies = false,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val DEFAULT_METADATA_TYPES_SETTINGS =

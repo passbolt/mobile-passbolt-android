@@ -257,6 +257,7 @@ class FoldersInteractorTest : KoinTest {
                             arePasswordPoliciesAvailable = false,
                             canUpdatePasswordPolicies = false,
                             isV5MetadataAvailable = false,
+                            isPasskeyProviderEnabled = true,
                         ),
                 ),
             )

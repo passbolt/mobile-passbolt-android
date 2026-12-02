@@ -62,16 +62,20 @@ import com.passbolt.mobile.android.domain.resources.actions.ResourceCreateAction
 import com.passbolt.mobile.android.domain.secrets.model.SecretJsonModel
 import com.passbolt.mobile.android.feature.credentialmanager.CallerIdentity
 import com.passbolt.mobile.android.feature.credentialmanager.CallerVerifier
-import com.passbolt.mobile.android.feature.credentialmanager.OwnServerMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCandidatesProvider
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.AlgorithmNotSupported
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.CrossPlatformAuthenticatorRequired
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.LargeBlobRequired
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Malformed
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.NotAccepted
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdMissing
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIsOwnServer
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestChecker
-import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.ALGORITHM_NOT_SUPPORTED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.CREATION_OPTIONS_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.OWN_SERVER_REFUSED
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_ALREADY_EXISTS
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
@@ -83,6 +87,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegis
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.TypeNoLongerOffered
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
 import com.passbolt.mobile.android.ui.MetadataPasskeyModel
@@ -94,9 +99,9 @@ import java.security.PrivateKey
 import java.security.PublicKey
 
 internal class PasskeyRegistrationInteractor(
+    private val isPasskeyProviderEnabledUseCase: IsPasskeyProviderEnabledUseCase,
     private val passkeyCreationRequestChecker: PasskeyCreationRequestChecker,
     private val callerVerifier: CallerVerifier,
-    private val ownServerMatcher: OwnServerMatcher,
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
     private val resourceAccessInteractor: ResourceAccessInteractor,
     private val passkeyKeyMaterialGenerator: PasskeyKeyMaterialGenerator,
@@ -106,6 +111,17 @@ internal class PasskeyRegistrationInteractor(
     private val passkeyPrfEvaluator: PasskeyPrfEvaluator,
 ) {
     suspend fun register(
+        requestJson: String,
+        callerIdentity: CallerIdentity,
+    ): PasskeyRegistrationResult =
+        if (isPasskeyProviderEnabledUseCase.execute(Unit).isEnabled) {
+            checkAndRegister(requestJson, callerIdentity)
+        } else {
+            Timber.w("[CredMan] Registration refused: passkeys are turned off by the server administrator")
+            Refused(PASSKEYS_DISABLED_BY_ADMINISTRATOR)
+        }
+
+    private suspend fun checkAndRegister(
         requestJson: String,
         callerIdentity: CallerIdentity,
     ): PasskeyRegistrationResult =
@@ -135,6 +151,22 @@ internal class PasskeyRegistrationInteractor(
             RelyingPartyIdIsPublicSuffix -> {
                 Timber.w("[CredMan] Registration refused: the relying party id of the creation request is a public suffix")
                 Refused(RELYING_PARTY_NOT_ALLOWED)
+            }
+            AlgorithmNotSupported -> {
+                Timber.w("[CredMan] Registration refused: the creation request accepts no ES256 algorithm")
+                Refused(CREATION_OPTIONS_NOT_SUPPORTED)
+            }
+            CrossPlatformAuthenticatorRequired -> {
+                Timber.w("[CredMan] Registration refused: the creation request asks for a cross-platform authenticator")
+                Refused(CREATION_OPTIONS_NOT_SUPPORTED)
+            }
+            LargeBlobRequired -> {
+                Timber.w("[CredMan] Registration refused: the creation request requires a large blob")
+                Refused(CREATION_OPTIONS_NOT_SUPPORTED)
+            }
+            RelyingPartyIsOwnServer -> {
+                Timber.w("[CredMan] Registration refused: the relying party is the selected account's server")
+                Refused(OWN_SERVER_REFUSED)
             }
             Malformed -> {
                 Timber.w("[CredMan] Registration cancelled: the creation request is malformed")
@@ -171,9 +203,7 @@ internal class PasskeyRegistrationInteractor(
         callerIdentity: CallerIdentity,
     ): PasskeyFailure? =
         when {
-            !options.acceptsEs256() -> ALGORITHM_NOT_SUPPORTED
             !callerVerifier.isAllowed(options.rpId, callerIdentity) -> RELYING_PARTY_NOT_ALLOWED
-            ownServerMatcher.matches(options.rpId) -> OWN_SERVER_REFUSED
             options.prf == NotSupported -> PRF_REQUEST_NOT_SUPPORTED
             options.prf == Invalid -> PRF_REQUEST_INVALID
             isExcludedCredentialHeld(options) -> PASSKEY_ALREADY_EXISTS

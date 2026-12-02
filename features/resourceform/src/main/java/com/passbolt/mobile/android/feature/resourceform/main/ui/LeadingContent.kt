@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -12,10 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.passbolt.mobile.android.core.compose.PassboltTheme
 import com.passbolt.mobile.android.core.ui.button.SecondaryIconButton
+import com.passbolt.mobile.android.core.ui.header.ItemWithHeader
 import com.passbolt.mobile.android.core.ui.section.Section
 import com.passbolt.mobile.android.core.ui.text.PasswordInput
 import com.passbolt.mobile.android.core.ui.text.TextInput
@@ -26,6 +29,7 @@ import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.passwo
 import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.pincode.PinCodeValidationError
 import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.totp.TotpSecretValidationError
 import com.passbolt.mobile.android.feature.resourceform.main.NoteData
+import com.passbolt.mobile.android.feature.resourceform.main.PasskeyData
 import com.passbolt.mobile.android.feature.resourceform.main.PasswordData
 import com.passbolt.mobile.android.feature.resourceform.main.PinCodeData
 import com.passbolt.mobile.android.feature.resourceform.main.ResourceFormIntent
@@ -65,6 +69,7 @@ internal fun LeadingContent(
     totpData: TotpData,
     noteData: NoteData,
     pinCodeData: PinCodeData,
+    passkeyData: PasskeyData,
     onIntent: (ResourceFormIntent) -> Unit,
 ) {
     when (leadingContentType) {
@@ -96,7 +101,14 @@ internal fun LeadingContent(
                 pinCodeError = pinCodeData.pinCodeError,
                 onIntent = onIntent,
             )
-        CUSTOM_FIELDS, PASSKEY, null -> {
+        PASSKEY ->
+            PasskeySection(
+                relyingPartyId = passkeyData.relyingPartyId,
+                username = passkeyData.username,
+                website = passkeyData.website,
+                displayName = passkeyData.displayName,
+            )
+        CUSTOM_FIELDS, null -> {
             // no leading form
         }
     }
@@ -253,6 +265,45 @@ private fun StandaloneNoteSection(
     }
 }
 
+@Composable
+private fun PasskeySection(
+    relyingPartyId: String,
+    username: String,
+    website: String,
+    displayName: String,
+) {
+    val isUsernameEmpty = username.isBlank()
+
+    Section(title = stringResource(LocalizationR.string.resource_details_passkey_header)) {
+        Column {
+            ItemWithHeader(
+                headerText = stringResource(LocalizationR.string.resource_details_passkey_relying_party),
+                value = relyingPartyId,
+            )
+            ItemWithHeader(
+                headerText = stringResource(LocalizationR.string.resource_form_username),
+                value = if (isUsernameEmpty) stringResource(LocalizationR.string.no_username) else username,
+                valueFontStyle = if (isUsernameEmpty) FontStyle.Italic else FontStyle.Normal,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            if (website.isNotBlank()) {
+                ItemWithHeader(
+                    headerText = stringResource(LocalizationR.string.resource_form_main_uri),
+                    value = website,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+            if (displayName.isNotBlank()) {
+                ItemWithHeader(
+                    headerText = stringResource(LocalizationR.string.resource_form_passkey_display_name),
+                    value = displayName,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun LeadingContentPasswordPreview() {
@@ -270,6 +321,7 @@ private fun LeadingContentPasswordPreview() {
             totpData = TotpData(),
             noteData = NoteData(),
             pinCodeData = PinCodeData(),
+            passkeyData = PasskeyData(),
             onIntent = {},
         )
     }
@@ -289,6 +341,7 @@ private fun LeadingContentTotpPreview() {
                 ),
             noteData = NoteData(),
             pinCodeData = PinCodeData(),
+            passkeyData = PasskeyData(),
             onIntent = {},
         )
     }
@@ -307,6 +360,7 @@ private fun LeadingContentNotePreview() {
                     note = "This is a secret note",
                 ),
             pinCodeData = PinCodeData(),
+            passkeyData = PasskeyData(),
             onIntent = {},
         )
     }
@@ -322,6 +376,7 @@ private fun LeadingContentPinCodePreview() {
             totpData = TotpData(),
             noteData = NoteData(),
             pinCodeData = PinCodeData(pinCode = "1234"),
+            passkeyData = PasskeyData(),
             onIntent = {},
         )
     }
@@ -340,6 +395,29 @@ private fun LeadingContentPinCodeErrorPreview() {
                 PinCodeData(
                     pinCode = "12",
                     pinCodeError = PinCodeValidationError.TooShort(minLength = 4),
+                ),
+            passkeyData = PasskeyData(),
+            onIntent = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LeadingContentPasskeyPreview() {
+    PassboltTheme {
+        LeadingContent(
+            leadingContentType = PASSKEY,
+            passwordData = PasswordData(),
+            totpData = TotpData(),
+            noteData = NoteData(),
+            pinCodeData = PinCodeData(),
+            passkeyData =
+                PasskeyData(
+                    relyingPartyId = "passbolt.com",
+                    username = "ada@passbolt.com",
+                    website = "https://passbolt.com",
+                    displayName = "Ada Lovelace",
                 ),
             onIntent = {},
         )

@@ -44,6 +44,7 @@ internal fun ResourceUiModel.toPasskeyCandidate(): PasskeyCandidate? {
     } else {
         PasskeyCandidate(
             resource = this,
+            name = metadata.name,
             rpId = rpId,
             credentialId = credentialId,
             userName = metadata.username.orEmpty(),

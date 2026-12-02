@@ -30,14 +30,20 @@ import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptions
 import com.passbolt.mobile.android.core.webauthn.PasskeyCreationOptionsParser
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Accepted
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.AlgorithmNotSupported
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.CrossPlatformAuthenticatorRequired
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.LargeBlobRequired
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.Malformed
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.NotAccepted
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdIsPublicSuffix
 import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIdMissing
+import com.passbolt.mobile.android.feature.credentialmanager.PasskeyCreationRequestCheck.RelyingPartyIsOwnServer
 import timber.log.Timber
 
 class PasskeyCreationRequestChecker(
     private val passkeyCreationOptionsParser: PasskeyCreationOptionsParser,
     private val publicSuffixChecker: PublicSuffixChecker,
+    private val ownServerMatcher: OwnServerMatcher,
 ) {
     fun check(
         requestJson: String,
@@ -50,7 +56,26 @@ class PasskeyCreationRequestChecker(
         }
 
     private fun checked(options: PasskeyCreationOptions): PasskeyCreationRequestCheck =
-        if (isPublicSuffix(options.rpId)) RelyingPartyIdIsPublicSuffix else Accepted(options)
+        publicSuffixRefusal(options)
+            ?: algorithmRefusal(options)
+            ?: crossPlatformAuthenticatorRefusal(options)
+            ?: largeBlobRefusal(options)
+            ?: ownServerRefusal(options)
+            ?: Accepted(options)
+
+    private fun publicSuffixRefusal(options: PasskeyCreationOptions): NotAccepted? =
+        RelyingPartyIdIsPublicSuffix.takeIf { isPublicSuffix(options.rpId) }
+
+    private fun algorithmRefusal(options: PasskeyCreationOptions): NotAccepted? =
+        AlgorithmNotSupported.takeUnless { options.acceptsEs256() }
+
+    private fun crossPlatformAuthenticatorRefusal(options: PasskeyCreationOptions): NotAccepted? =
+        CrossPlatformAuthenticatorRequired.takeIf { options.isCrossPlatformAuthenticatorRequired }
+
+    private fun largeBlobRefusal(options: PasskeyCreationOptions): NotAccepted? = LargeBlobRequired.takeIf { options.isLargeBlobRequired }
+
+    private fun ownServerRefusal(options: PasskeyCreationOptions): NotAccepted? =
+        RelyingPartyIsOwnServer.takeIf { ownServerMatcher.matches(options.rpId) }
 
     private fun isPublicSuffix(relyingPartyId: String): Boolean =
         try {

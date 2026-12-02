@@ -52,6 +52,7 @@ internal fun Module.credentialManagerPickerModule() {
             getSelectedAccountUseCase = get(),
             passkeyCandidatesProvider = get(),
             callerIdentityResolver = get(),
+            isPasskeyProviderEnabledUseCase = get(),
             passkeyRegistrationInteractor = get(),
             passkeyAssertionSigner = get(),
             passwordSelectionInteractor = get(),

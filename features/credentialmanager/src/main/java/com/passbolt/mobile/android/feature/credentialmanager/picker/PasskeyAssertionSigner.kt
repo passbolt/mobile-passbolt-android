@@ -58,17 +58,20 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAsser
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.NoLongerMatching
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Refused
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_INVALID
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PRF_REQUEST_NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.RELYING_PARTY_NOT_ALLOWED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_VALIDATION_FAILURE
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.ui.ResourceUiModel
 import kotlinx.coroutines.flow.single
 import timber.log.Timber
 
 internal class PasskeyAssertionSigner(
+    private val isPasskeyProviderEnabledUseCase: IsPasskeyProviderEnabledUseCase,
     private val passkeyRequestOptionsParser: PasskeyRequestOptionsParser,
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
     private val passkeyMatcher: PasskeyMatcher,
@@ -79,6 +82,19 @@ internal class PasskeyAssertionSigner(
     private val passkeyPrfEvaluator: PasskeyPrfEvaluator,
 ) {
     suspend fun sign(
+        resourceId: String,
+        requestJson: String,
+        suppliedClientDataHash: ByteArray?,
+        callerIdentity: CallerIdentity,
+    ): PasskeyAssertion =
+        if (isPasskeyProviderEnabledUseCase.execute(Unit).isEnabled) {
+            parseAndSign(resourceId, requestJson, suppliedClientDataHash, callerIdentity)
+        } else {
+            Timber.w("[CredMan] Assertion refused: passkeys are turned off by the server administrator")
+            Refused(PASSKEYS_DISABLED_BY_ADMINISTRATOR)
+        }
+
+    private suspend fun parseAndSign(
         resourceId: String,
         requestJson: String,
         suppliedClientDataHash: ByteArray?,
@@ -281,7 +297,7 @@ internal class PasskeyAssertionSigner(
         return when {
             credWithUv == null -> {
                 Timber.d("[CredMan] PRF requested, the passkey has no PRF secrets")
-                PrfAnswer.Ready(PasskeyPrfOutput(enabled = false))
+                PrfAnswer.Ready(PasskeyPrfOutput())
             }
             values == null -> {
                 Timber.d("[CredMan] PRF requested, no input was given for this passkey")

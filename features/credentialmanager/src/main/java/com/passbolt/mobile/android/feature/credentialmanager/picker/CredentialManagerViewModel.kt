@@ -71,6 +71,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialMa
 import com.passbolt.mobile.android.feature.credentialmanager.picker.CredentialManagerSideEffect.ReturnResponse
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.NoLongerMatching
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
+import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEYS_DISABLED_BY_ADMINISTRATOR
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.PASSKEY_SAVE_FAILED
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyFailure.SECRET_FETCH_FAILURE
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.DeletedMetadataKey
@@ -89,6 +90,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSave
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.Selected
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.SelectionNoLongerMatching
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasswordSelectionResult.SelectionRefused
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.ui.NewMetadataKeyToTrustModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -100,6 +102,7 @@ internal class CredentialManagerViewModel(
     private val getSelectedAccountUseCase: GetSelectedAccountUseCase,
     private val passkeyCandidatesProvider: PasskeyCandidatesProvider,
     private val callerIdentityResolver: CallerIdentityResolver,
+    private val isPasskeyProviderEnabledUseCase: IsPasskeyProviderEnabledUseCase,
     private val passkeyRegistrationInteractor: PasskeyRegistrationInteractor,
     private val passkeyAssertionSigner: PasskeyAssertionSigner,
     private val passwordSelectionInteractor: PasswordSelectionInteractor,
@@ -177,10 +180,18 @@ internal class CredentialManagerViewModel(
         }
     }
 
-    private fun requestRefusal(): CredentialManagerSideEffect? =
+    private suspend fun requestRefusal(): CredentialManagerSideEffect? =
         when (request) {
-            is PasskeyCreation -> passkeyCreationRefusal(request.request)
-            is PasskeyEntry, is PasswordCreation, is PasswordEntry -> null
+            is PasskeyCreation -> passkeySwitchRefusal() ?: passkeyCreationRefusal(request.request)
+            is PasskeyEntry -> passkeySwitchRefusal()
+            is PasswordCreation, is PasswordEntry -> null
+        }
+
+    private suspend fun passkeySwitchRefusal(): CredentialManagerSideEffect? =
+        if (isPasskeyProviderEnabledUseCase.execute(Unit).isEnabled) {
+            null
+        } else {
+            ReturnFailure(PASSKEYS_DISABLED_BY_ADMINISTRATOR)
         }
 
     private fun passkeyCreationRefusal(providerRequest: ProviderCreateCredentialRequest): CredentialManagerSideEffect? {

@@ -184,6 +184,7 @@ class PasswordEntriesBuilderTest {
             candidate =
                 PasskeyCandidate(
                     resource = resource(resourceId, V5Passkey, ZonedDateTime.now()),
+                    name = "Example",
                     rpId = "example.com",
                     credentialId = "Y3JlZGVudGlhbC1pZA",
                     userName = "alice",

@@ -94,6 +94,7 @@ private val defaultFeatureFlags =
         arePasswordPoliciesAvailable = false,
         canUpdatePasswordPolicies = false,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 private val mockGetFeatureFlagsUseCase =
@@ -212,6 +213,7 @@ class MainViewModelTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = false,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }
@@ -242,6 +244,7 @@ class MainViewModelTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = false,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }

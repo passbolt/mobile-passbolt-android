@@ -26,7 +26,10 @@ package com.passbolt.mobile.android.core.webauthn
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Malformed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.Parsed
 import com.passbolt.mobile.android.core.webauthn.ParseResult.RelyingPartyIdMissing
+import com.passbolt.mobile.android.core.webauthn.dto.AuthenticationExtensionsClientInputsDto
 import com.passbolt.mobile.android.core.webauthn.dto.PublicKeyCredentialCreationOptionsDto
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import timber.log.Timber
 
 class PasskeyCreationOptionsParser(
@@ -65,9 +68,14 @@ class PasskeyCreationOptionsParser(
                         },
                     prf = passkeyPrfRequestParser.forRegistration(options.extensions),
                     hasPrfAlreadyHashed = passkeyPrfRequestParser.hasAlreadyHashedMember(options.extensions),
+                    isCrossPlatformAuthenticatorRequired = options.authenticatorSelection?.authenticatorAttachment == "cross-platform",
+                    isLargeBlobRequired = isLargeBlobRequired(options.extensions),
                 ),
             )
         }
+
+    private fun isLargeBlobRequired(extensions: AuthenticationExtensionsClientInputsDto?): Boolean =
+        (extensions?.largeBlob as? JsonObject)?.get("support") == JsonPrimitive("required")
 
     private companion object {
         private const val USER_HANDLE_MAX_BYTES = 64

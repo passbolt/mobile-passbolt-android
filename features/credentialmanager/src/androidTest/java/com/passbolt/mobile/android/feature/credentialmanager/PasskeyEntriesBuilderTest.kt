@@ -63,26 +63,48 @@ class PasskeyEntriesBuilderTest {
     }
 
     @Test
-    fun aPasskeyEntryShowsTheUserNameWithoutADisplayNameAndCarriesTheAutoSelectDecision() {
+    fun aPasskeyEntryShowsTheUserNameAndTheResourceNameAsItsDisplayNameAndCarriesTheAutoSelectDecision() {
         val candidate = candidate(RESOURCE_A, userName = "alice")
 
         val entry = builder.credentialEntry(entry(candidate, isAutoSelectAllowed = true), option, biometricPromptData = null)
 
         assertThat(entry.username.toString()).isEqualTo("alice")
-        assertThat(entry.displayName).isNull()
+        assertThat(entry.displayName?.toString()).isEqualTo(RESOURCE_NAME)
         assertThat(entry.isAutoSelectAllowed).isTrue()
         assertThat(entry.beginGetCredentialOption).isSameInstanceAs(option)
     }
 
     @Test
-    fun aPasskeyEntryWithAnEmptyOrBlankUserNameShowsTheRelyingPartyId() {
+    fun aPasskeyEntryWithAnEmptyOrBlankUserNameShowsTheResourceNameWithoutADisplayName() {
         val empty = builder.credentialEntry(entry(candidate(RESOURCE_A)), option, biometricPromptData = null)
         val blank = builder.credentialEntry(entry(candidate(RESOURCE_B, userName = " ")), option, biometricPromptData = null)
+
+        assertThat(empty.username.toString()).isEqualTo(RESOURCE_NAME)
+        assertThat(blank.username.toString()).isEqualTo(RESOURCE_NAME)
+        assertThat(empty.displayName).isNull()
+        assertThat(blank.displayName).isNull()
+        assertThat(empty.isAutoSelectAllowed).isFalse()
+    }
+
+    @Test
+    fun aPasskeyEntryWithAUserNameAndABlankResourceNameHasNoDisplayName() {
+        val candidate = candidate(RESOURCE_A, userName = "alice", name = " ")
+
+        val entry = builder.credentialEntry(entry(candidate), option, biometricPromptData = null)
+
+        assertThat(entry.username.toString()).isEqualTo("alice")
+        assertThat(entry.displayName).isNull()
+    }
+
+    @Test
+    fun aPasskeyEntryWithoutAUserNameAndAResourceNameShowsTheRelyingPartyId() {
+        val empty = builder.credentialEntry(entry(candidate(RESOURCE_A, name = "")), option, biometricPromptData = null)
+        val blank = builder.credentialEntry(entry(candidate(RESOURCE_B, userName = " ", name = " ")), option, biometricPromptData = null)
 
         assertThat(empty.username.toString()).isEqualTo(RP_ID)
         assertThat(blank.username.toString()).isEqualTo(RP_ID)
         assertThat(empty.displayName).isNull()
-        assertThat(empty.isAutoSelectAllowed).isFalse()
+        assertThat(blank.displayName).isNull()
     }
 
     @Test
@@ -146,9 +168,11 @@ class PasskeyEntriesBuilderTest {
     private fun candidate(
         resourceId: String,
         userName: String = "",
+        name: String = RESOURCE_NAME,
         modified: ZonedDateTime = ZonedDateTime.now(),
     ) = PasskeyCandidate(
         resource = resource(resourceId, modified),
+        name = name,
         rpId = RP_ID,
         credentialId = CREDENTIAL_ID,
         userName = userName,
@@ -174,6 +198,7 @@ class PasskeyEntriesBuilderTest {
 
     private companion object {
         private const val RP_ID = "example.com"
+        private const val RESOURCE_NAME = "Example account"
         private const val REQUEST_JSON = """{"challenge":"AAECAw","rpId":"example.com"}"""
         private const val RESOURCE_A = "0f3a5b2c-1d4e-4f60-8a7b-9c0d1e2f3a4b"
         private const val RESOURCE_B = "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e"

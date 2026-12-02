@@ -58,6 +58,7 @@ import com.passbolt.mobile.android.feature.credentialmanager.PasskeyMatcher
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyAssertion.Signed
 import com.passbolt.mobile.android.feature.credentialmanager.picker.PasskeyRegistrationResult.Registered
 import com.passbolt.mobile.android.feature.credentialmanager.toPasskeyCandidate
+import com.passbolt.mobile.android.feature.credentialmanager.usecase.IsPasskeyProviderEnabledUseCase
 import com.passbolt.mobile.android.jsonmodel.jsonModelModule
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.ui.MetadataJsonModel
@@ -92,7 +93,6 @@ import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 import java.time.ZonedDateTime
 
 class PasskeyCeremoniesVerificationTest : KoinTest {
@@ -103,6 +103,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
             modules(webAuthnModule, jsonModelModule)
         }
 
+    private val isPasskeyProviderEnabledUseCase = mock<IsPasskeyProviderEnabledUseCase>()
     private val callerVerifier = mock<CallerVerifier>()
     private val getSelectedAccountDataUseCase = mock<GetSelectedAccountDataUseCase>()
     private val passkeyCandidatesProvider = mock<PasskeyCandidatesProvider>()
@@ -115,9 +116,14 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
 
     private val registrar by lazy {
         PasskeyRegistrationInteractor(
-            passkeyCreationRequestChecker = PasskeyCreationRequestChecker(get<PasskeyCreationOptionsParser>(), TestPublicSuffixChecker()),
+            isPasskeyProviderEnabledUseCase = isPasskeyProviderEnabledUseCase,
+            passkeyCreationRequestChecker =
+                PasskeyCreationRequestChecker(
+                    get<PasskeyCreationOptionsParser>(),
+                    TestPublicSuffixChecker(),
+                    OwnServerMatcher(getSelectedAccountDataUseCase),
+                ),
             callerVerifier = callerVerifier,
-            ownServerMatcher = OwnServerMatcher(getSelectedAccountDataUseCase),
             passkeyCandidatesProvider = passkeyCandidatesProvider,
             resourceAccessInteractor = resourceAccessInteractor,
             passkeyKeyMaterialGenerator = get<PasskeyKeyMaterialGenerator>(),
@@ -130,6 +136,7 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
 
     private val signer by lazy {
         PasskeyAssertionSigner(
+            isPasskeyProviderEnabledUseCase = isPasskeyProviderEnabledUseCase,
             passkeyRequestOptionsParser = get<PasskeyRequestOptionsParser>(),
             passkeyCandidatesProvider = passkeyCandidatesProvider,
             passkeyMatcher = PasskeyMatcher(),
@@ -143,11 +150,12 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
 
     @Before
     fun setUp() {
-        wheneverBlocking { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
+        whenever { isPasskeyProviderEnabledUseCase.execute(Unit) }.thenReturn(IsPasskeyProviderEnabledUseCase.Output(isEnabled = true))
+        whenever { callerVerifier.isAllowed(any(), any()) }.thenReturn(true)
         whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData())
-        wheneverBlocking { passkeyCandidatesProvider.passkeysMatching(any()) }.thenReturn(emptyList())
-        wheneverBlocking { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
-        wheneverBlocking { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
+        whenever { passkeyCandidatesProvider.passkeysMatching(any()) }.thenReturn(emptyList())
+        whenever { resourceAccessInteractor.canCreateV5Resource(null) }.thenReturn(true)
+        whenever { resourceCreateActionsInteractor.createGenericResource(any(), anyOrNull(), any(), any()) }
             .thenReturn(flowOf(Success(RESOURCE_ID, RP_NAME)))
         whenever(secretPropertiesActionsInteractorFactory.create(any())).thenReturn(secretPropertiesActionsInteractor)
     }
@@ -212,9 +220,9 @@ class PasskeyCeremoniesVerificationTest : KoinTest {
     private suspend fun stubStoredPasskey() {
         val createdResource = createdResource()
         val storedSecret = storedSecret()
-        wheneverBlocking { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
+        whenever { passkeyCandidatesProvider.passkeyById(RESOURCE_ID) }
             .thenReturn(requireNotNull(createdResource.toPasskeyCandidate()))
-        wheneverBlocking { secretPropertiesActionsInteractor.provideDecryptedSecret() }
+        whenever { secretPropertiesActionsInteractor.provideDecryptedSecret() }
             .thenReturn(flowOf(SecretPropertyActionResult.Success(JSON_SECRET_LABEL, isSecret = true, storedSecret)))
     }
 
