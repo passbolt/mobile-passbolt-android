@@ -13,4 +13,4 @@
 -
 
 ## Maintenance
--
+- [Multiple] Update dependencies and images pins

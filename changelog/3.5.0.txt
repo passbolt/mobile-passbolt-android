@@ -1,0 +1,32 @@
+# Passbolt 3.5.0-60 Android app release notes
+
+## Added
+- [Multiple] Add passkey as resource type using credential provider service
+- [Multiple] Add passwords support using credential provider service
+- MOB-5259: Android 17 targetSdk and local network permission
+
+## Improved
+- MOB-5260: Measure background re-auth grace period on elapsed real time so it accommodates deep sleep time too
+- MOB-5261: Expire cached passphrase on elapsed realtime so it accommodates deep sleep time too
+- MOB-1503: Add account label to delete dialog
+- MOB-5393: Use a distinct pending intent per fill request and support cancellation
+- MOB-5739: Match accessibility autofill by origin
+- MOB-5349: MFA screens design alignments
+
+## Fixed
+- MOB-5278: Restore folder lexicographical ordering
+
+## Security
+- MOB-5209: Update gopenpgp
+- MOB-5426: Use byte array for accessibility communicator; harden in memory credentials expiry clear
+- MOB-5737: Bump appDistribution to 5.3.1
+- MOB-5847: Update build image and dev env to java versions containing java4shell fix
+- MOB-5685: Log class name instead of class body to prevent metadata key placed in application log under certain scenarios
+
+## Maintenance
+- MOB-5008: Phase out Android 12
+- [Multiple] Update dependencies and image pins
+- MOB-5284: Remove our implementation of nav local event bus and use now available library one
+- MOB-5417: Remove autofill lint exclusions
+- MOB-5181: Do not assert "Copy note" for deprecated simple password resources
+- MOB-5805: Remove personal field leftover
