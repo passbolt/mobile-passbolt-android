@@ -28,18 +28,9 @@ import org.junit.Test
 
 class PassboltAaguidTest {
     @Test
-    fun `the aaguid is the placeholder value until the registered passbolt aaguid is handed over`() {
-        assertThat(PassboltAaguid.VALUE).isEqualTo("7a5f0d3c-2b7e-4c1a-9e6d-0f1b2c3d4e5f")
-        assertThat(PassboltAaguid.bytes().toHex()).isEqualTo("7a5f0d3c2b7e4c1a9e6d0f1b2c3d4e5f")
-    }
-
-    @Test
-    fun `the aaguid is the sixteen bytes of the uuid in big endian order`() {
-        val bytes = PassboltAaguid.bytes()
-
-        assertThat(bytes).hasLength(16)
-        assertThat(bytes.first()).isEqualTo(0x7a.toByte())
-        assertThat(bytes.last()).isEqualTo(0x5f.toByte())
+    fun `the aaguid is the passbolt value shared by all passbolt clients`() {
+        assertThat(PassboltAaguid.VALUE).isEqualTo("cfaab5f6-fc83-4d1c-a1da-007c1c9f2c27")
+        assertThat(PassboltAaguid.bytes().toHex()).isEqualTo("cfaab5f6fc834d1ca1da007c1c9f2c27")
     }
 
     @Test
@@ -47,6 +38,6 @@ class PassboltAaguidTest {
         val first = PassboltAaguid.bytes()
         first.fill(0)
 
-        assertThat(PassboltAaguid.bytes().toHex()).isEqualTo("7a5f0d3c2b7e4c1a9e6d0f1b2c3d4e5f")
+        assertThat(PassboltAaguid.bytes().toHex()).isEqualTo("cfaab5f6fc834d1ca1da007c1c9f2c27")
     }
 }
