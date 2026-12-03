@@ -27,7 +27,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 
 object PassboltAaguid {
-    const val VALUE = "7a5f0d3c-2b7e-4c1a-9e6d-0f1b2c3d4e5f"
+    const val VALUE = "cfaab5f6-fc83-4d1c-a1da-007c1c9f2c27"
 
     fun bytes(): ByteArray =
         UUID.fromString(VALUE).let {
