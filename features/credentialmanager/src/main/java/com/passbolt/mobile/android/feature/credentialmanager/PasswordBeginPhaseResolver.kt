@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.feature.credentialmanager
 
 import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller
+import com.passbolt.mobile.android.core.webauthn.WebAuthnCaller.NativeApp
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDataUseCase
 import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountUseCase
 import com.passbolt.mobile.android.domain.metadata.interactor.ResourceAccessInteractor
@@ -46,8 +47,8 @@ class PasswordBeginPhaseResolver(
             emptyList()
         }
 
-    suspend fun createEntryAccountEmail(): String? {
-        if (!hasSelectedAccount()) return null
+    suspend fun createEntryAccountEmail(caller: WebAuthnCaller?): String? {
+        if (isNativeApp(caller) || !hasSelectedAccount()) return null
         if (!resourceAccessInteractor.canCreateResource(folderId = null)) {
             Timber.d("[CredMan] The selected account cannot create resources at the root")
             return null
@@ -74,6 +75,15 @@ class PasswordBeginPhaseResolver(
             Timber.d("[CredMan] No selected account")
         }
         return hasSelectedAccount
+    }
+
+    // blocked until autofill for native app support is added
+    private fun isNativeApp(caller: WebAuthnCaller?): Boolean {
+        val isNativeApp = caller is NativeApp
+        if (isNativeApp) {
+            Timber.d("[CredMan] No create entry offered: the caller is a native app")
+        }
+        return isNativeApp
     }
 
     private companion object {

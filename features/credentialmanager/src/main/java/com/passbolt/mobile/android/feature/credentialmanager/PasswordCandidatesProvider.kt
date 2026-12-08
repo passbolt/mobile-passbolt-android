@@ -24,8 +24,11 @@
 package com.passbolt.mobile.android.feature.credentialmanager
 
 import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourcesUseCase
+import com.passbolt.mobile.android.feature.credentialmanager.PasswordRequestTarget.AndroidApp
+import com.passbolt.mobile.android.feature.credentialmanager.PasswordRequestTarget.WebOrigin
 import com.passbolt.mobile.android.supportedresourceTypes.SupportedContentTypes.passwordSlugs
 import com.passbolt.mobile.android.ui.ResourceUiModel
+import timber.log.Timber
 
 class PasswordCandidatesProvider(
     private val getLocalResourcesUseCase: GetLocalResourcesUseCase,
@@ -33,10 +36,18 @@ class PasswordCandidatesProvider(
     private val passwordMatcher: PasswordMatcher,
 ) {
     suspend fun passwordsMatching(criteria: PasswordMatchCriteria): List<PasswordCandidate> =
-        coarseCandidates(criteria.target)
-            .mapNotNull { it.toPasswordCandidate() }
-            .filter { passwordMatcher.matches(it, criteria) }
-            .sortedByDescending { it.resource.modified.toInstant() }
+        when (criteria.target) {
+            // blocked until autofill for native app support is added
+            is AndroidApp -> {
+                Timber.d("[CredMan] No password offered: the caller is a native app and its package alone does not identify it")
+                emptyList()
+            }
+            is WebOrigin ->
+                coarseCandidates(criteria.target)
+                    .mapNotNull { it.toPasswordCandidate() }
+                    .filter { passwordMatcher.matches(it, criteria) }
+                    .sortedByDescending { it.resource.modified.toInstant() }
+        }
 
     suspend fun matchingPasswordById(
         resourceId: String,

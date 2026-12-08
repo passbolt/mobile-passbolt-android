@@ -76,6 +76,11 @@ internal class PasswordSaveInteractor(
             return SaveRefused(PASSWORD_SAVE_FAILED)
         }
         val target = callerIdentity.caller.toPasswordRequestTarget()
+        // blocked until autofill for native app support is added
+        if (target is AndroidApp) {
+            Timber.w("[CredMan] Password save refused: the caller is a native app")
+            return SaveRefused(PASSWORD_SAVE_FAILED)
+        }
         val defaultType = getDefaultCreateContentTypeUseCase.execute(GetDefaultCreateContentTypeUseCase.Input(PASSWORD))
         return when (defaultType) {
             is CreationContentType -> save(defaultType.contentType, userName, password, target)
