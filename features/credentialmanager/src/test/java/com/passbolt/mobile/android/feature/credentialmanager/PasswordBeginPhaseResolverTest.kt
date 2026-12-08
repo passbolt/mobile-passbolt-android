@@ -151,8 +151,21 @@ class PasswordBeginPhaseResolverTest : KoinTest {
     @Test
     fun `the create entry is labelled with the selected account's email when creation is allowed at the root`() =
         runTest {
-            assertThat(resolver.createEntryAccountEmail()).isEqualTo(ACCOUNT_EMAIL)
+            assertThat(resolver.createEntryAccountEmail(BROWSER)).isEqualTo(ACCOUNT_EMAIL)
             verify(resourceAccessInteractor).canCreateResource(null)
+        }
+
+    @Test
+    fun `no create entry for a native app and nothing is consulted`() =
+        runTest {
+            assertThat(resolver.createEntryAccountEmail(NATIVE_APP)).isNull()
+            verifyNoInteractions(getSelectedAccountUseCase, resourceAccessInteractor, getSelectedAccountDataUseCase)
+        }
+
+    @Test
+    fun `a caller that is not known yet is still offered the create entry`() =
+        runTest {
+            assertThat(resolver.createEntryAccountEmail(null)).isEqualTo(ACCOUNT_EMAIL)
         }
 
     @Test
@@ -160,7 +173,7 @@ class PasswordBeginPhaseResolverTest : KoinTest {
         runTest {
             whenever(getSelectedAccountUseCase.execute(Unit)).thenReturn(GetSelectedAccountUseCase.Output(null))
 
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(BROWSER)).isNull()
             verifyNoInteractions(resourceAccessInteractor, getSelectedAccountDataUseCase)
         }
 
@@ -169,7 +182,7 @@ class PasswordBeginPhaseResolverTest : KoinTest {
         runTest {
             whenever(resourceAccessInteractor.canCreateResource(null)).thenReturn(false)
 
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(BROWSER)).isNull()
         }
 
     @Test
@@ -177,7 +190,7 @@ class PasswordBeginPhaseResolverTest : KoinTest {
         runTest {
             whenever(getSelectedAccountDataUseCase.execute(Unit)).thenReturn(accountData(email = null))
 
-            assertThat(resolver.createEntryAccountEmail()).isNull()
+            assertThat(resolver.createEntryAccountEmail(BROWSER)).isNull()
         }
 
     private fun accountData(email: String?) =

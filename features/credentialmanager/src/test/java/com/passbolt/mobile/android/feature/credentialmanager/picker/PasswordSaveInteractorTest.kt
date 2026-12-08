@@ -164,13 +164,11 @@ class PasswordSaveInteractorTest : KoinTest {
         }
 
     @Test
-    fun `an app password is created with the package as its name and the android app uri of that package`() =
+    fun `a native app is refused before the default type is read or anything is created`() =
         runTest {
-            interactor.save(USER_NAME, PASSWORD, NATIVE_APP)
+            assertThat(interactor.save(USER_NAME, PASSWORD, NATIVE_APP)).isEqualTo(SaveRefused(PASSWORD_SAVE_FAILED))
 
-            val metadata = createdMetadata(V5Default)
-            assertThat(metadata.name).isEqualTo(PACKAGE_NAME)
-            assertThat(metadata.uris).containsExactly("androidapp://$PACKAGE_NAME")
+            verifyNoInteractions(getDefaultCreateContentTypeUseCase, resourceCreateActionsInteractor)
         }
 
     @Test

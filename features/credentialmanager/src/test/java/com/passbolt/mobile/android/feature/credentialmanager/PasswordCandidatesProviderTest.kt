@@ -48,6 +48,7 @@ import org.koin.test.inject
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.ZonedDateTime
 
@@ -84,14 +85,14 @@ class PasswordCandidatesProviderTest : KoinTest {
         }
 
     @Test
-    fun `the password slugs and the search text of an android app reach the local query`() =
+    fun `an android app is offered no password, even one that carries its exact uri, and the local passwords are not read`() =
         runTest {
-            localPasswords()
+            localPasswords(password("app", uri = "androidapp://com.example.app"))
 
-            provider.passwordsMatching(PasswordMatchCriteria(AndroidApp("com.example.app"), emptySet()))
+            val matching = provider.passwordsMatching(PasswordMatchCriteria(AndroidApp("com.example.app"), emptySet()))
 
-            verify(getLocalResourcesUseCase)
-                .execute(GetLocalResourcesUseCase.Input(slugs = passwordSlugs, searchQuery = "androidapp com example app"))
+            assertThat(matching).isEmpty()
+            verifyNoInteractions(getLocalResourcesUseCase)
         }
 
     @Test
@@ -107,19 +108,6 @@ class PasswordCandidatesProviderTest : KoinTest {
             val matching = provider.passwordsMatching(PasswordMatchCriteria(WebOrigin("https://login.example.com"), emptySet()))
 
             assertThat(matching.map { it.resource }).containsExactly(sameHost, parentDomain)
-        }
-
-    @Test
-    fun `an android app is offered the passwords that carry its exact uri`() =
-        runTest {
-            val app = password("app", uri = "androidapp://com.example.app")
-            val otherApp = password("other-app", uri = "androidapp://com.example.app.debug")
-            val website = password("website", uri = "https://app.example.com")
-            localPasswords(app, otherApp, website)
-
-            val matching = provider.passwordsMatching(PasswordMatchCriteria(AndroidApp("com.example.app"), emptySet()))
-
-            assertThat(matching.map { it.resource }).containsExactly(app)
         }
 
     @Test
@@ -185,6 +173,15 @@ class PasswordCandidatesProviderTest : KoinTest {
             val criteria = PasswordMatchCriteria(WebOrigin("https://example.com"), setOf("grace@passbolt.com"))
 
             assertThat(provider.matchingPasswordById("ada", criteria)).isNull()
+        }
+
+    @Test
+    fun `an android app does not find a password that carries its exact uri by its id`() =
+        runTest {
+            localPasswords(password("app", uri = "androidapp://com.example.app"))
+            val criteria = PasswordMatchCriteria(AndroidApp("com.example.app"), emptySet())
+
+            assertThat(provider.matchingPasswordById("app", criteria)).isNull()
         }
 
     @Test

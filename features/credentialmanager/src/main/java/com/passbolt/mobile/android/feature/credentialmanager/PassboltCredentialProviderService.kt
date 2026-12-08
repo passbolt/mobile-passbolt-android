@@ -203,7 +203,7 @@ class PassboltCredentialProviderService :
             is BeginCreatePasswordCredentialRequest -> {
                 Timber.d("[CredMan] Begin create password request")
                 answerWithinBudget(cancellationSignal, callback, emptyResponse = BeginCreateCredentialResponse()) {
-                    createEntryResponse(passwordCreateEntry())
+                    createEntryResponse(passwordCreateEntry(request))
                 }
             }
             else -> {
@@ -220,10 +220,12 @@ class PassboltCredentialProviderService :
         }
     }
 
-    private suspend fun passwordCreateEntry(): CreateEntry? =
-        passwordBeginPhaseResolver.createEntryAccountEmail()?.let { accountEmail ->
+    private suspend fun passwordCreateEntry(request: BeginCreatePasswordCredentialRequest): CreateEntry? {
+        val caller = request.callingAppInfo?.let(callerIdentityResolver::resolve)?.caller
+        return passwordBeginPhaseResolver.createEntryAccountEmail(caller)?.let { accountEmail ->
             passwordEntriesBuilder.createEntry(accountEmail, systemBiometricPromptDataProvider.provide())
         }
+    }
 
     private fun createEntryResponse(createEntry: CreateEntry?): BeginCreateCredentialResponse {
         Timber.d("[CredMan] Begin create request answered, create entry offered: %b", createEntry != null)
