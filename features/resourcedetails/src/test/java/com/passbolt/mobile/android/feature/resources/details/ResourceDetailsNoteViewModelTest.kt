@@ -185,6 +185,27 @@ class ResourceDetailsNoteViewModelTest : KoinTest {
         }
 
     @Test
+    fun `copy note decryption failure should show error snackbar and copy nothing`() =
+        runTest {
+            val secretPropertiesActionsInteractor: SecretPropertiesActionsInteractor = get()
+            secretPropertiesActionsInteractor.stub {
+                on { provideNote() } doReturn flowOf(SecretPropertyActionResult.DecryptionFailure())
+            }
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(DEFAULT_RESOURCE_MODEL))
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CopyNote)
+
+                val effect = awaitItem()
+                assertIs<ShowErrorSnackbar>(effect)
+                assertThat(effect.type).isEqualTo(ErrorSnackbarType.DECRYPTION_FAILURE)
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `note fetch failure should show error snackbar`() =
         runTest {
             val secretPropertiesActionsInteractor: SecretPropertiesActionsInteractor = get()

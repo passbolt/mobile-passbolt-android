@@ -25,6 +25,7 @@ package com.passbolt.mobile.android.domain.metadata.interactor
 
 import com.passbolt.mobile.android.domain.metadata.usecase.CanCreateResourceUseCase
 import com.passbolt.mobile.android.domain.metadata.usecase.CanShareResourceUseCase
+import com.passbolt.mobile.android.ui.MetadataTypeModel.V5
 
 class ResourceAccessInteractor(
     private val canCreateResourceUseCase: CanCreateResourceUseCase,
@@ -32,6 +33,9 @@ class ResourceAccessInteractor(
 ) {
     suspend fun canCreateResource(folderId: String? = null): Boolean =
         canCreateResourceUseCase.execute(CanCreateResourceUseCase.Input(folderId)).canCreateResource
+
+    suspend fun canCreateV5Resource(folderId: String? = null): Boolean =
+        canCreateResourceUseCase.execute(CanCreateResourceUseCase.Input(folderId, V5)).canCreateResource
 
     suspend fun canShareResource(): Boolean = canShareResourceUseCase.execute(Unit).canShareResource
 }

@@ -56,4 +56,13 @@ sealed interface ScanQrIntent {
     ) : ScanQrIntent
 
     data object DismissServerNotReachable : ScanQrIntent
+
+    data object SkipLocalNetworkPermission : ScanQrIntent
+
+    data object GrantLocalNetworkPermission : ScanQrIntent
+
+    data class LocalNetworkPermissionResolved(
+        val granted: Boolean,
+        val canAskAgain: Boolean,
+    ) : ScanQrIntent
 }

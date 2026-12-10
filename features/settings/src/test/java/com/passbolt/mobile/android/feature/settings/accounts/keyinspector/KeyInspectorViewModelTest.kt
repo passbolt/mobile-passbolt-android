@@ -36,6 +36,8 @@ import com.passbolt.mobile.android.domain.accounts.usecase.GetSelectedAccountDat
 import com.passbolt.mobile.android.domain.users.usecase.FetchCurrentUserUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase.Output.JwtWillExpire
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.feature.settings.screen.accounts.keyinspector.KeyInspectorIntent.CopyFingerprint
 import com.passbolt.mobile.android.feature.settings.screen.accounts.keyinspector.KeyInspectorIntent.CopyUid
 import com.passbolt.mobile.android.feature.settings.screen.accounts.keyinspector.KeyInspectorScreenSideEffect.AddFingerprintToClipboard
@@ -88,6 +90,8 @@ class KeyInspectorViewModelTest : KoinTest {
                         single { mock<DateFormatter>() }
                         single { mock<FingerprintFormatter>() }
                         single { mock<GetSessionExpiryUseCase>() }
+                        single { mock<RefreshSessionUseCase>() }
+                        singleOf(::BackendSessionResolver)
                         single { mock<PassphraseMemoryCache>() }
                         singleOf(::TestCoroutineLaunchContext) bind CoroutineLaunchContext::class
                         factoryOf(::KeyInspectorViewModel)

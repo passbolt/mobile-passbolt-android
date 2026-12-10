@@ -3,7 +3,7 @@ import org.gradle.kotlin.dsl.register
 
 val lintDisabledIssues = setOf(
     "GoogleAppIndexingWarning", "GradleDependency", "NewerVersionAvailable", "UnusedIds",
-    "Autofill", "PermissionImpliesUnsupportedChromeOsHardware", "WrongConstant", "RequiredSize",
+    "PermissionImpliesUnsupportedChromeOsHardware", "WrongConstant", "RequiredSize",
     "Instantiatable", "InvalidPackage", "MissingTranslation", "ExtraTranslation",
 )
 

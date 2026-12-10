@@ -11,6 +11,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PinCodeS
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
 import com.passbolt.mobile.android.ui.LeadingContentType
 import com.passbolt.mobile.android.ui.LeadingContentType.CUSTOM_FIELDS
+import com.passbolt.mobile.android.ui.LeadingContentType.PASSKEY
 import com.passbolt.mobile.android.ui.LeadingContentType.PASSWORD
 import com.passbolt.mobile.android.ui.LeadingContentType.PIN_CODE
 import com.passbolt.mobile.android.ui.LeadingContentType.STANDALONE_NOTE
@@ -57,22 +58,8 @@ class GetDefaultCreateContentTypeUseCase(
                 metadataType = defaultMetadataType,
                 contentType =
                     when (defaultMetadataType) {
-                        V4 ->
-                            when (input.leadingContentType) {
-                                TOTP -> Totp
-                                PASSWORD -> PasswordAndDescription
-                                CUSTOM_FIELDS -> error("Custom fields creation not supported for v4")
-                                STANDALONE_NOTE -> error("Standalone note creation not supported for v4")
-                                PIN_CODE -> error("Pin code creation not supported for v4")
-                            }
-                        V5 ->
-                            when (input.leadingContentType) {
-                                TOTP -> V5TotpStandalone
-                                PASSWORD -> V5Default
-                                CUSTOM_FIELDS -> error("Custom fields creation not supported")
-                                STANDALONE_NOTE -> V5Note
-                                PIN_CODE -> V5PinCodeStandalone
-                            }
+                        V4 -> getV4ContentType(input.leadingContentType)
+                        V5 -> getV5ContentType(input.leadingContentType)
                     },
             )
         } catch (e: IllegalStateException) {
@@ -80,6 +67,26 @@ class GetDefaultCreateContentTypeUseCase(
             Output.NotPossibleNotCreateResource
         }
     }
+
+    private fun getV4ContentType(leadingContentType: LeadingContentType): ContentType =
+        when (leadingContentType) {
+            TOTP -> Totp
+            PASSWORD -> PasswordAndDescription
+            CUSTOM_FIELDS -> error("Custom fields creation not supported for v4")
+            STANDALONE_NOTE -> error("Standalone note creation not supported for v4")
+            PIN_CODE -> error("Pin code creation not supported for v4")
+            PASSKEY -> error("Passkey creation not supported for v4")
+        }
+
+    private fun getV5ContentType(leadingContentType: LeadingContentType): ContentType =
+        when (leadingContentType) {
+            TOTP -> V5TotpStandalone
+            PASSWORD -> V5Default
+            CUSTOM_FIELDS -> error("Custom fields creation not supported")
+            STANDALONE_NOTE -> V5Note
+            PIN_CODE -> V5PinCodeStandalone
+            PASSKEY -> error("Passkey creation not supported")
+        }
 
     data class Input(
         val leadingContentType: LeadingContentType,

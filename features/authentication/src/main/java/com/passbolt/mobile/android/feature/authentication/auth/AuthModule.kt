@@ -12,6 +12,7 @@ import com.passbolt.mobile.android.feature.authentication.auth.usecase.BiometryI
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetAndVerifyServerKeysAndTimeInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GopenPgpTimeUpdater
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.LocalNetworkPermissionInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.PostSignInActionsInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.RemoveAllAccountDataUseCase
@@ -21,7 +22,9 @@ import com.passbolt.mobile.android.feature.authentication.auth.usecase.SessionRe
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignInUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignInVerifyInteractor
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.SignOutUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.SystemPromptCipherHolder
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.VerifyPassphraseUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -60,11 +63,13 @@ fun Module.authModule() {
             refreshSessionUseCase = get(),
             mfaProvidersHandler = get(),
             serverKeysWarmup = get(),
+            localNetworkPermissionInteractor = get(),
         )
     }
 
     factoryOf(::MfaStatusProvider)
     factoryOf(::MfaProvidersHandler)
+    factoryOf(::LocalNetworkPermissionInteractor)
 
     singleOf(::SignInUseCase)
     singleOf(::ChallengeProvider)
@@ -79,9 +84,11 @@ fun Module.authModule() {
     singleOf(::PostSignInActionsInteractor)
     singleOf(::RefreshSessionUseCase)
     singleOf(::SessionRefreshLock)
+    singleOf(::SystemPromptCipherHolder)
     singleOf(::SignOutUseCase)
     singleOf(::BiometryInteractor)
     singleOf(::SignInIdlingResource)
     singleOf(::GetSessionExpiryUseCase)
+    singleOf(::BackendSessionResolver)
     singleOf(::RemoveAllAccountDataUseCase)
 }

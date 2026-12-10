@@ -56,11 +56,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.passbolt.mobile.android.core.compose.SideEffectDispatcher
 import com.passbolt.mobile.android.core.localization.R
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
 import com.passbolt.mobile.android.core.ui.button.PrimaryButton
 import com.passbolt.mobile.android.core.ui.switch.TextSwitch
 import com.passbolt.mobile.android.core.ui.topbar.BackNavigationIcon
@@ -98,7 +98,7 @@ internal fun AppearanceFormScreen(
     }
 
     val state = viewModel.viewState.collectAsStateWithLifecycle()
-    val resultBus = NavigationResultEventBus.current
+    val resultBus = LocalResultEventBus.current
 
     AppearanceFormScreen(
         modifier = modifier,

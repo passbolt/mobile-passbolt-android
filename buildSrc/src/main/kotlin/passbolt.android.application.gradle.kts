@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.ManagedVirtualDevice
 
 plugins {
     id("com.android.application")
@@ -33,7 +34,8 @@ extensions.configure<ApplicationExtension> {
                 create("pixel5@targetSdk") {
                     device = "Pixel 5"
                     apiLevel = androidConfig.targetSdk
-                    systemImageSource = "aosp"
+                    systemImageSource = "google"
+                    pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_16KB_PAGES
                 }
             }
         }

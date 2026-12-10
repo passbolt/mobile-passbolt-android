@@ -25,6 +25,7 @@ package com.passbolt.mobile.android.domain.secrets.parser.validation
 
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
+import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.passbolt.mobile.android.domain.secrets.parser.mockJSFSchemaRepository
 import com.passbolt.mobile.android.domain.secrets.parser.testParserModule
@@ -38,6 +39,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFi
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5DefaultWithTotp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
 import kotlinx.coroutines.test.runTest
@@ -107,6 +109,10 @@ class SecretValidationTest : KoinTest {
             on { schemaForSecret(V5Note.slug) } doReturn
                 SchemaStore().loadSchema(
                     this::class.java.getResource("/v5-note-secret-schema.json"),
+                )
+            on { schemaForSecret(V5Passkey.slug) } doReturn
+                SchemaStore().loadSchema(
+                    this::class.java.getResource("/v5-passkey-secret-schema.json"),
                 )
         }
     }
@@ -756,6 +762,222 @@ class SecretValidationTest : KoinTest {
             assertThat(results.none { it }).isTrue()
         }
 
+    @Test
+    @Suppress("CyclomaticComplexMethod")
+    fun `invalid secret for passkey resource type should be rejected - v5`() =
+        runTest {
+            val invalidSecrets =
+                listOf(
+                    passkeySecret().apply { remove("object_type") },
+                    passkeySecret().apply { remove("resource_type_slug") },
+                    passkeySecret().apply { remove("username") },
+                    passkeySecret().apply { add("username", JsonNull.INSTANCE) },
+                    passkeySecret().apply { addProperty("username", 1) },
+                    passkeySecret().apply { addProperty("username", "u".repeat(V5_PASSKEY_USER_NAME_MAX_LENGTH + 1)) },
+                    passkeySecret().apply { remove("passkey") },
+                    passkeySecret().apply { add("passkey", JsonNull.INSTANCE) },
+                    passkeySecret().apply { addProperty("passkey", "example.com") },
+                    passkeySecret { addProperty("user_display_name", 1) },
+                    passkeySecret { addProperty("user_display_name", "d".repeat(V5_PASSKEY_USER_NAME_MAX_LENGTH + 1)) },
+                    passkeySecret { remove("rp_id") },
+                    passkeySecret { remove("credential_id") },
+                    passkeySecret { remove("algorithm") },
+                    passkeySecret { remove("private_key") },
+                    passkeySecret().apply { addProperty("object_type", "PASSBOLT_RESOURCE_METADATA") },
+                    passkeySecret().apply { addProperty("resource_type_slug", "v5-default") },
+                    passkeySecret { addProperty("algorithm", "ES256") },
+                    passkeySecret { addProperty("algorithm", "-7") },
+                    passkeySecret { addProperty("algorithm", V5_PASSKEY_RS256_ALGORITHM) },
+                    passkeySecret { addProperty("rp_id", "Example.com") },
+                    passkeySecret { addProperty("rp_id", "") },
+                    passkeySecret { addProperty("rp_id", "example.com/login") },
+                    passkeySecret { addProperty("rp_id", "example.com:8443") },
+                    passkeySecret { addProperty("rp_id", "a".repeat(V5_PASSKEY_RP_ID_MAX_LENGTH + 1)) },
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH - 1)) },
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH + 1)) },
+                    passkeySecret { addProperty("credential_id", "Y3JlZGVudGlhbC1pZC0wMQ==") },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH - 1)) },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MAX_LENGTH + 1)) },
+                    passkeySecret { addProperty("private_key", "$V5_PASSKEY_PRIVATE_KEY==") },
+                    passkeySecret { add("hmac_credentials", JsonNull.INSTANCE) },
+                    passkeySecret { add("hmac_credentials", passkeyHmacCredentials().apply { remove("algorithm") }) },
+                    passkeySecret { add("hmac_credentials", passkeyHmacCredentials().apply { remove("cred_with_uv") }) },
+                    passkeySecret { add("hmac_credentials", passkeyHmacCredentials().apply { remove("cred_without_uv") }) },
+                    passkeySecret {
+                        add("hmac_credentials", passkeyHmacCredentials().apply { addProperty("algorithm", "hmac-sha512") })
+                    },
+                    passkeySecret {
+                        add(
+                            "hmac_credentials",
+                            passkeyHmacCredentials().apply {
+                                addProperty("cred_with_uv", "A".repeat(V5_PASSKEY_HMAC_SEED_LENGTH - 1))
+                            },
+                        )
+                    },
+                    passkeySecret {
+                        add(
+                            "hmac_credentials",
+                            passkeyHmacCredentials().apply {
+                                addProperty("cred_without_uv", "A".repeat(V5_PASSKEY_HMAC_SEED_LENGTH + 1))
+                            },
+                        )
+                    },
+                    passkeySecret {
+                        add(
+                            "hmac_credentials",
+                            passkeyHmacCredentials().apply {
+                                addProperty("cred_with_uv", "A".repeat(V5_PASSKEY_HMAC_SEED_LENGTH - 1) + "=")
+                            },
+                        )
+                    },
+                    passkeySecret {
+                        add(
+                            "hmac_credentials",
+                            passkeyHmacCredentials().apply {
+                                addProperty("cred_without_uv", "A".repeat(V5_PASSKEY_HMAC_SEED_LENGTH - 1) + "+")
+                            },
+                        )
+                    },
+                ).map { gson.toJson(it) }
+
+            val results = invalidSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.none { it }).isTrue()
+        }
+
+    @Test
+    fun `valid secret for passkey resource type should not be rejected - v5`() =
+        runTest {
+            val validSecrets =
+                listOf(
+                    passkeySecret(),
+                    passkeySecret { add("hmac_credentials", passkeyHmacCredentials()) },
+                    passkeySecret().apply { addProperty("resource_type_id", "c5f3c2a2-0e1b-4c1a-9e6d-0f1b2c3d4e5f") },
+                    passkeySecret().apply { addProperty("username", "") },
+                    passkeySecret().apply { addProperty("username", "u".repeat(V5_PASSKEY_USER_NAME_MAX_LENGTH)) },
+                    passkeySecret { addProperty("user_display_name", "Ada Lovelace") },
+                    passkeySecret { addProperty("user_display_name", "") },
+                    passkeySecret { addProperty("user_display_name", "d".repeat(V5_PASSKEY_USER_NAME_MAX_LENGTH)) },
+                    passkeySecret { add("user_display_name", JsonNull.INSTANCE) },
+                    passkeySecret { addProperty("large_blob", "x") },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MAX_LENGTH)) },
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH)) },
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 1)) },
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH + 2)) },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH + 1)) },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH + 2)) },
+                    passkeySecret { addProperty("rp_id", "login.example.com") },
+                ).map { gson.toJson(it) }
+
+            val results = validSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.all { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret example of the specification should not be rejected - v5`() =
+        runTest {
+            val secret =
+                """
+                {
+                    "object_type": "PASSBOLT_SECRET_DATA",
+                    "resource_type_slug": "v5-passkey",
+                    "username": "alice@example.com",
+                    "passkey": {
+                        "rp_id": "example.com",
+                        "credential_id": "yuDS1TCepE-VXzAgRc2VJw",
+                        "algorithm": -7,
+                        "private_key": "$V5_PASSKEY_SPECIFICATION_EXAMPLE_PRIVATE_KEY",
+                        "user_display_name": "Alice Martin",
+                        "hmac_credentials": {
+                            "algorithm": "hmac-sha256",
+                            "cred_with_uv": "4Kq6Bm8-l_UqCF_YNagyT6J2HxKa5DAGjbBFJbdrlQE",
+                            "cred_without_uv": "_xRz7NJyQFi8hVFLoITHvgl2qI_BJOk7YNNfTuhS6wE"
+                        }
+                    }
+                }
+                """.trimIndent()
+
+            assertThat(secretValidationRunner.isSecretValid(secret, V5Passkey.slug)).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a base64url value of a length that cannot decode should be rejected - v5`() =
+        runTest {
+            val invalidSecrets =
+                listOf(
+                    passkeySecret { addProperty("credential_id", "a".repeat(V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH)) },
+                    passkeySecret { addProperty("private_key", "a".repeat(V5_PASSKEY_PRIVATE_KEY_UNDECODABLE_LENGTH)) },
+                ).map { gson.toJson(it) }
+
+            val results = invalidSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.none { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a relying party id that is not a host name should be rejected - v5`() =
+        runTest {
+            val invalidSecrets =
+                listOf(
+                    "192.168.0.1",
+                    "example.com.",
+                    ".example.com",
+                    "-example.com",
+                    "example-.com",
+                    "example.c_m",
+                    "example.123",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH + 1)}.com",
+                ).map { rpId -> gson.toJson(passkeySecret { addProperty("rp_id", rpId) }) }
+
+            val results = invalidSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.none { it }).isTrue()
+        }
+
+    @Test
+    fun `passkey secret with a host name as relying party id should not be rejected - v5`() =
+        runTest {
+            val validSecrets =
+                listOf(
+                    "localhost",
+                    "a.b",
+                    "_dmarc.example.com",
+                    "xn--bcher-kva.example",
+                    "exa-mple.c0m",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH)}.com",
+                    "${"a".repeat(V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH)}.".repeat(3) + "a".repeat(61),
+                ).map { rpId -> gson.toJson(passkeySecret { addProperty("rp_id", rpId) }) }
+
+            val results = validSecrets.map { secretValidationRunner.isSecretValid(it, V5Passkey.slug) }
+
+            assertThat(results.all { it }).isTrue()
+        }
+
+    private fun passkeySecret(changePasskeyMembers: JsonObject.() -> Unit = {}) =
+        JsonObject().apply {
+            addProperty("object_type", "PASSBOLT_SECRET_DATA")
+            addProperty("resource_type_slug", "v5-passkey")
+            addProperty("username", "ada@example.com")
+            add(
+                "passkey",
+                JsonObject()
+                    .apply {
+                        addProperty("rp_id", "example.com")
+                        addProperty("credential_id", "Y3JlZGVudGlhbC1pZC0wMQ")
+                        addProperty("algorithm", V5_PASSKEY_ES256_ALGORITHM)
+                        addProperty("private_key", V5_PASSKEY_PRIVATE_KEY)
+                    }.apply(changePasskeyMembers),
+            )
+        }
+
+    private fun passkeyHmacCredentials() =
+        JsonObject().apply {
+            addProperty("algorithm", "hmac-sha256")
+            addProperty("cred_with_uv", "A".repeat(V5_PASSKEY_HMAC_SEED_LENGTH))
+            addProperty("cred_without_uv", "B".repeat(V5_PASSKEY_HMAC_SEED_LENGTH))
+        }
+
     private companion object {
         const val PASSWORD_AND_DESCRIPTION_PASSWORD_MIN_LENGTH = 0
         const val PASSWORD_AND_DESCRIPTION_PASSWORD_MAX_LENGTH = 4096
@@ -784,5 +1006,24 @@ class SecretValidationTest : KoinTest {
         const val V5_CUSTOM_FIELDS_NAME_MAX_LENGTH = 255
         const val V5_CUSTOM_FIELDS_USERNAME_MAX_LENGTH = 255
         const val V5_CUSTOM_FIELDS_DESCRIPTION_MAX_LENGTH = 10_000
+
+        const val V5_PASSKEY_PRIVATE_KEY =
+            "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCv-QfJn5rTqubEzfIRIrzivWi1KD5pBxVK2RGED6IIzw"
+        const val V5_PASSKEY_SPECIFICATION_EXAMPLE_PRIVATE_KEY =
+            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQguHI-5zZwXwevH0ygppdhTAlk2cjtLF" +
+                "2zE9iRjEyvGaChRANCAAS4os8mjfeCHpB4oL_F6b8lnsXVAiM1BhAm2ZszurCdU01PVaKuCZlUzguei" +
+                "Ik6bDLl60K03ykfhnHfcqiwSWsz"
+        const val V5_PASSKEY_USER_NAME_MAX_LENGTH = 255
+        const val V5_PASSKEY_PRIVATE_KEY_MIN_LENGTH = 90
+        const val V5_PASSKEY_PRIVATE_KEY_MAX_LENGTH = 256
+        const val V5_PASSKEY_RP_ID_MAX_LENGTH = 253
+        const val V5_PASSKEY_RP_ID_LABEL_MAX_LENGTH = 63
+        const val V5_PASSKEY_CREDENTIAL_ID_MIN_LENGTH = 22
+        const val V5_PASSKEY_CREDENTIAL_ID_MAX_LENGTH = 1364
+        const val V5_PASSKEY_CREDENTIAL_ID_UNDECODABLE_LENGTH = 25
+        const val V5_PASSKEY_PRIVATE_KEY_UNDECODABLE_LENGTH = 93
+        const val V5_PASSKEY_HMAC_SEED_LENGTH = 43
+        const val V5_PASSKEY_ES256_ALGORITHM = -7
+        const val V5_PASSKEY_RS256_ALGORITHM = -257
     }
 }

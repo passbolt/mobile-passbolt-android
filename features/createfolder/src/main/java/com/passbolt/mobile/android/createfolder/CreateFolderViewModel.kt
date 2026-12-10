@@ -49,6 +49,7 @@ import com.passbolt.mobile.android.domain.folders.usecase.CreateFolderUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.CreateFolderUseCase.Output.Failure
 import com.passbolt.mobile.android.domain.folders.usecase.CreateFolderUseCase.Output.Success
 import com.passbolt.mobile.android.domain.folders.usecase.FolderShareInteractor
+import com.passbolt.mobile.android.domain.folders.usecase.FolderSharedStateInteractor
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderDetailsUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderLocationUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderPermissionsUseCase
@@ -69,6 +70,7 @@ internal class CreateFolderViewModel(
     private val getLocalFolderDetailsUseCase: GetLocalFolderDetailsUseCase,
     private val getLocalFolderPermissionsToCopyAsNew: GetLocalParentFolderPermissionsToApplyToNewItemUseCase,
     private val folderShareInteractor: FolderShareInteractor,
+    private val folderSharedStateInteractor: FolderSharedStateInteractor,
     private val addLocalFolderUseCase: AddLocalFolderUseCase,
     private val addLocalFolderPermissionsUseCase: AddLocalFolderPermissionsUseCase,
     private val getLocalCurrentUserUseCase: GetLocalCurrentUserUseCase,
@@ -232,6 +234,9 @@ internal class CreateFolderViewModel(
                 emitSideEffect(ShowErrorSnackbar(SHARE_FOLDER_ERROR, output.message))
             }
             is FolderShareInteractor.Output.Success -> {
+                runAuthenticatedOperation {
+                    folderSharedStateInteractor.updateLocalSharedState(folderModel)
+                }
                 emitSideEffect(FolderCreated(folderName))
             }
             is FolderShareInteractor.Output.Unauthorized -> {

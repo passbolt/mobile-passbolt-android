@@ -23,9 +23,12 @@
 
 package com.passbolt.mobile.android.feature.setup.scanqr
 
+import android.Manifest.permission.ACCESS_LOCAL_NETWORK
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -57,6 +60,7 @@ import com.passbolt.mobile.android.core.navigation.compose.keys.SetupNavigationK
 import com.passbolt.mobile.android.core.qrscan.SCAN_MANAGER_SCOPE
 import com.passbolt.mobile.android.core.qrscan.manager.ScanManager
 import com.passbolt.mobile.android.core.security.flagsecure.FlagSecureEffect
+import com.passbolt.mobile.android.core.ui.dialogs.LocalNetworkPermissionRationaleDialog
 import com.passbolt.mobile.android.core.ui.dialogs.ServerNotReachableDialog
 import com.passbolt.mobile.android.core.ui.dialogs.SetupExitConfirmationDialog
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
@@ -68,14 +72,19 @@ import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissHelp
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissServerNotReachable
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.DismissSetupLeave
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GoBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.GrantLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.ImportProfileManually
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.Initialize
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.LocalNetworkPermissionResolved
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.OpenHelpMenu
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SelectedAccountKit
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrIntent.SkipLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateBack
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToAppSettings
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToImportProfile
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToLogs
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.NavigateToSummary
+import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.RequestLocalNetworkPermission
 import com.passbolt.mobile.android.feature.setup.scanqr.ScanQrSideEffect.ShowToast
 import com.passbolt.mobile.android.helpmenu.HelpMenuBottomSheet
 import com.passbolt.mobile.android.ui.HelpMenuModel
@@ -97,6 +106,15 @@ internal fun ScanQrScreen(
     val context = LocalContext.current
     val activity = LocalActivity.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val localNetworkPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            viewModel.onIntent(
+                LocalNetworkPermissionResolved(
+                    granted = isGranted,
+                    canAskAgain = activity?.shouldShowRequestPermissionRationale(ACCESS_LOCAL_NETWORK) ?: true,
+                ),
+            )
+        }
 
     FlagSecureEffect()
 
@@ -137,6 +155,8 @@ internal fun ScanQrScreen(
             is NavigateToSummary -> navigation.navigateToKey(Summary(sideEffect.status))
             NavigateToImportProfile -> navigation.navigateToKey(ImportProfile)
             NavigateToLogs -> navigation.navigateToKey(Logs)
+            RequestLocalNetworkPermission -> localNetworkPermissionLauncher.launch(ACCESS_LOCAL_NETWORK)
+            NavigateToAppSettings -> navigation.openAppOsSettings(context)
             is ShowToast -> Toast.makeText(context, getToastMessage(context, sideEffect.type), Toast.LENGTH_LONG).show()
         }
     }
@@ -211,6 +231,15 @@ private fun ScanQrScreen(
         isVisible = state.showServerNotReachableDialog,
         domain = state.serverDomain,
         onDismiss = { onIntent(DismissServerNotReachable) },
+        canGrantLocalNetworkPermission = state.canGrantLocalNetworkPermission,
+        onGrantLocalNetworkPermission = { onIntent(GrantLocalNetworkPermission) },
+    )
+
+    LocalNetworkPermissionRationaleDialog(
+        isVisible = state.showLocalNetworkPermissionDialog,
+        domain = state.serverDomain,
+        onContinue = { onIntent(GrantLocalNetworkPermission) },
+        onNotNow = { onIntent(SkipLocalNetworkPermission) },
     )
 
     if (state.showHelpMenu) {

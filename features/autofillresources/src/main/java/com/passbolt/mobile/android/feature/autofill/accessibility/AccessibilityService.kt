@@ -75,7 +75,6 @@ class AccessibilityService :
     private var anchorNode: AccessibilityNodeInfo? = null
     private var isOverlayAboveAnchor: Boolean = false
     private var overlayAnchorObserverJob: Job? = null
-    private var clearLastFillJob: Job? = null
     private var lastAnchorX = 0
     private var lastAnchorY = 0
     private var lastPosition: OverlayPosition? = null
@@ -94,6 +93,7 @@ class AccessibilityService :
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        accessibilityCommunicator.clearIfExpired()
         if (!powerManager.isInteractive) {
             return
         }
@@ -118,8 +118,8 @@ class AccessibilityService :
 
     private fun stateChanged(event: AccessibilityEvent) {
         val root = rootInActiveWindow
-        if (accessibilityCommunicator.lastFill == null) {
-            Timber.d("Last fill payload is null - ignoring event")
+        if (!accessibilityCommunicator.hasPendingFill()) {
+            Timber.d("No pending fill - ignoring event")
         } else if (event.source == null ||
             (event.packageName != null && event.packageName.contains(PASSBOLT_PACKAGE))
         ) {
@@ -183,7 +183,6 @@ class AccessibilityService :
         root: AccessibilityNodeInfo,
         event: AccessibilityEvent,
     ): Boolean {
-        var filled = false
         val allEditTexts = accessibilityOperationsProvider.getAllNodes(root, event)
         val passwordEditText = accessibilityOperationsProvider.getPasswordNode(allEditTexts)
         val usernameEditText =
@@ -194,33 +193,20 @@ class AccessibilityService :
         val totpEditText = accessibilityOperationsProvider.getTotpNode(allEditTexts)
         val currentUri = accessibilityOperationsProvider.getUri(root)
 
-        val pendingFill = accessibilityCommunicator.lastFill
-        if (currentUri != null &&
-            pendingFill != null &&
-            accessibilityOperationsProvider.needToAutofill(pendingFill, currentUri)
-        ) {
-            filled = fillAvailable(pendingFill, usernameEditText, passwordEditText, totpEditText)
-            if (filled) {
-                accessibilityCommunicator.lastFill = null
-                clearLastFillJob?.cancel()
-                clearLastFillJob = null
-            }
-        }
-
-        if (accessibilityCommunicator.lastFill != null) {
-            clearLastFillJob?.cancel()
-            clearLastFillJob =
-                scope.launch {
-                    delay(CLEAR_CREDENTIALS_DELAY)
-                    accessibilityCommunicator.lastFill = null
-                    clearLastFillJob = null
-                }
+        val filled =
+            accessibilityCommunicator.withPendingFill { pendingFill ->
+                currentUri != null &&
+                    accessibilityOperationsProvider.needToAutofill(pendingFill.uri, currentUri) &&
+                    fillAvailable(pendingFill, usernameEditText, passwordEditText, totpEditText)
+            } ?: false
+        if (filled) {
+            accessibilityCommunicator.clear()
         }
         return filled
     }
 
     private fun fillAvailable(
-        payload: AccessibilityCommunicator.LastFill,
+        payload: AccessibilityCommunicator.PendingFill,
         usernameNode: AccessibilityNodeInfo?,
         passwordNode: AccessibilityNodeInfo?,
         totpNode: AccessibilityNodeInfo?,
@@ -378,14 +364,13 @@ class AccessibilityService :
 
     override fun onDestroy() {
         hideOverlay()
-        accessibilityCommunicator.lastFill = null
+        accessibilityCommunicator.clear()
         job.cancel()
         super.onDestroy()
     }
 
     companion object {
         private val OBSERVE_POSITION_DELAY = 250L.milliseconds
-        private val CLEAR_CREDENTIALS_DELAY = 1000L.milliseconds
 
         private const val PASSBOLT_PACKAGE = "com.passbolt.mobile.android"
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"

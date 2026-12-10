@@ -22,11 +22,14 @@
  */
 package com.passbolt.mobile.android.core.ui.dialogs
 
+import android.content.Context
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.passbolt.mobile.android.ui.ResourceUiModel
+import com.passbolt.mobile.android.ui.isPasskey
 import com.passbolt.mobile.android.core.localization.R as LocalizationR
 
 @Composable
@@ -34,12 +37,13 @@ fun ConfirmResourceDeleteAlertDialog(
     isVisible: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    message: String = stringResource(LocalizationR.string.resource_will_be_deleted),
 ) {
     if (isVisible) {
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(LocalizationR.string.are_you_sure)) },
-            text = { Text(stringResource(LocalizationR.string.resource_will_be_deleted)) },
+            text = { Text(message) },
             confirmButton = {
                 TextButton(onClick = onConfirm) {
                     Text(stringResource(LocalizationR.string.delete))
@@ -53,3 +57,18 @@ fun ConfirmResourceDeleteAlertDialog(
         )
     }
 }
+
+fun getResourceDeleteConfirmationMessage(
+    context: Context,
+    resource: ResourceUiModel?,
+): String =
+    if (resource?.isPasskey() == true) {
+        context.getString(
+            LocalizationR.string.passkey_will_be_deleted,
+            resource.metadataJsonModel.passkey
+                ?.rpId
+                .orEmpty(),
+        )
+    } else {
+        context.getString(LocalizationR.string.resource_will_be_deleted)
+    }

@@ -75,14 +75,14 @@ class AccountModelMapperTest : KoinTest {
                 AccountModelUi.AccountModel(
                     userId = "id1",
                     email = "email1",
-                    title = "label",
+                    label = "label",
                     avatar = "avatarUrl1",
                     url = "url1",
                 ),
                 AccountModelUi.AccountModel(
                     userId = "id2",
                     email = "email2",
-                    title = "label",
+                    label = "label",
                     avatar = "avatarUrl2",
                     url = "url2",
                 ),

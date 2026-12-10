@@ -70,6 +70,39 @@ internal val DEFAULT_RESOURCE_MODEL by lazy {
     )
 }
 
+internal const val RELYING_PARTY_ID = "passbolt.local"
+
+internal val PASSKEY_RESOURCE_MODEL by lazy {
+    ResourceUiModel(
+        resourceId = ID,
+        resourceTypeId = RESOURCE_TYPE_ID.toString(),
+        slug = "v5-passkey",
+        folderId = null,
+        permission = ResourcePermission.OWNER,
+        favouriteId = null,
+        modified = ZonedDateTime.now(),
+        expiry = null,
+        metadataJsonModel =
+            MetadataJsonModel(
+                """
+                {
+                    "name": "$RELYING_PARTY_ID",
+                    "username": "$USERNAME",
+                    "uris": ["https://$RELYING_PARTY_ID"],
+                    "passkey": {
+                        "rp_id": "$RELYING_PARTY_ID",
+                        "credential_id": "Y3JlZGVudGlhbC1pZC0wMQ",
+                        "user_handle": "dXNlci1oYW5kbGU",
+                        "prf_support": true
+                    }
+                }
+                """.trimIndent(),
+            ),
+        metadataKeyId = null,
+        metadataKeyType = null,
+    )
+}
+
 internal val DEFAULT_FEATURE_FLAGS =
     FeatureFlagsModel(
         privacyPolicyUrl = null,
@@ -83,6 +116,7 @@ internal val DEFAULT_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = true,
         canUpdatePasswordPolicies = true,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val DEFAULT_RBAC =

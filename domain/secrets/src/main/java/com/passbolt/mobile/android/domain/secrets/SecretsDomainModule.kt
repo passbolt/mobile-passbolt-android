@@ -24,6 +24,7 @@
 package com.passbolt.mobile.android.domain.secrets
 
 import com.passbolt.mobile.android.domain.secrets.parser.SecretParser
+import com.passbolt.mobile.android.domain.secrets.parser.SecretTypeMarkerValidator
 import com.passbolt.mobile.android.domain.secrets.usecase.decrypt.DecryptSecretUseCase
 import com.passbolt.mobile.android.domain.secrets.usecase.decrypt.FetchSecretUseCase
 import com.passbolt.mobile.android.domain.secrets.usecase.decrypt.SecretInteractor
@@ -35,5 +36,6 @@ val secretsDomainModule =
         singleOf(::FetchSecretUseCase)
         singleOf(::DecryptSecretUseCase)
         singleOf(::SecretInteractor)
+        singleOf(::SecretTypeMarkerValidator)
         singleOf(::SecretParser)
     }

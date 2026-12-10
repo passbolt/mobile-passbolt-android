@@ -1,5 +1,6 @@
 package com.passbolt.mobile.android.common.time
 
+import android.os.SystemClock
 import java.time.Instant
 
 /**
@@ -29,4 +30,6 @@ class AndroidTimeProvider : TimeProvider {
     override fun getCurrentEpochSeconds(): Long = Instant.now().epochSecond
 
     override fun getCurrentEpochMillis(): Long = Instant.now().toEpochMilli()
+
+    override fun getElapsedRealtimeMillis(): Long = SystemClock.elapsedRealtime()
 }

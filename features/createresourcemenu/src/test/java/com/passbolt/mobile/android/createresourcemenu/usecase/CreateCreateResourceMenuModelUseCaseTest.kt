@@ -1,10 +1,12 @@
 package com.passbolt.mobile.android.createresourcemenu.usecase
 
+import com.passbolt.mobile.android.core.navigation.AppContext
 import com.passbolt.mobile.android.domain.metadata.usecase.GetMetadataTypesSettingsUseCase
 import com.passbolt.mobile.android.entity.featureflags.FeatureFlagsModel
 import com.passbolt.mobile.android.featureflags.usecase.GetFeatureFlagsUseCase
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType
 import com.passbolt.mobile.android.supportedresourceTypes.SupportedContentTypes
+import com.passbolt.mobile.android.ui.CreateResourceMenuModel
 import com.passbolt.mobile.android.ui.HomeDisplayViewModel
 import com.passbolt.mobile.android.ui.HomeDisplayViewModel.AllItems
 import com.passbolt.mobile.android.ui.HomeDisplayViewModel.Expiry
@@ -25,6 +27,7 @@ import org.koin.test.inject
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.stub
 import java.util.UUID
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -107,6 +110,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                         arePasswordPoliciesAvailable = true,
                         canUpdatePasswordPolicies = true,
                         isV5MetadataAvailable = true,
+                        isPasskeyProviderEnabled = true,
                     ),
                 )
         }
@@ -130,6 +134,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = true,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }
@@ -157,6 +162,7 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
                             arePasswordPoliciesAvailable = true,
                             canUpdatePasswordPolicies = true,
                             isV5MetadataAvailable = true,
+                            isPasskeyProviderEnabled = true,
                         ),
                     )
             }
@@ -343,5 +349,34 @@ class CreateCreateResourceMenuModelUseCaseTest : KoinTest {
             val model = useCase.execute(CreateCreateResourceMenuModelUseCase.Input(null)).model
 
             assertFalse { model.isTotpEnabled }
+        }
+
+    @Test
+    fun `passkey type offered by the server enables no create menu entry in any app context`() =
+        runTest {
+            mockResourceTypeIdToSlugMappingProvider.stub {
+                on { provideMappingForSelectedAccount() }.doReturn(
+                    mapOf(UUID.randomUUID() to ContentType.V5Passkey.slug),
+                )
+            }
+
+            AppContext.entries.forEach { appContext ->
+                val model =
+                    useCase
+                        .execute(
+                            CreateCreateResourceMenuModelUseCase.Input(homeDisplay = null, appContext = appContext),
+                        ).model
+
+                assertEquals(
+                    CreateResourceMenuModel(
+                        isPasswordEnabled = false,
+                        isTotpEnabled = false,
+                        isFolderEnabled = false,
+                        isNoteEnabled = false,
+                        isPinCodeEnabled = false,
+                    ),
+                    model,
+                )
+            }
         }
 }

@@ -34,6 +34,7 @@ import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5CustomFi
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Default
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5DefaultWithTotp
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Note
+import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5Passkey
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PasswordString
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5PinCodeStandalone
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType.V5TotpStandalone
@@ -56,6 +57,7 @@ class ResourceTypesUpdatesAdjacencyGraph {
         val v5CustomFields = ResourceTypeVertex(V5CustomFields)
         val v5Note = ResourceTypeVertex(V5Note)
         val v5PinCode = ResourceTypeVertex(V5PinCodeStandalone)
+        val v5Passkey = ResourceTypeVertex(V5Passkey)
 
         // edges (actions)
         map[simplePassword] =
@@ -188,6 +190,14 @@ class ResourceTypesUpdatesAdjacencyGraph {
                 ResourceTypeEdge(v5PinCode, v5PinCode, UpdateAction.ADD_METADATA_DESCRIPTION),
                 ResourceTypeEdge(v5PinCode, v5PinCode, UpdateAction.REMOVE_METADATA_DESCRIPTION),
                 ResourceTypeEdge(v5PinCode, v5PinCode, UpdateAction.EDIT_APPEARANCE),
+            )
+
+        map[v5Passkey] =
+            listOf(
+                ResourceTypeEdge(v5Passkey, v5Passkey, UpdateAction.EDIT_METADATA),
+                ResourceTypeEdge(v5Passkey, v5Passkey, UpdateAction.ADD_METADATA_DESCRIPTION),
+                ResourceTypeEdge(v5Passkey, v5Passkey, UpdateAction.REMOVE_METADATA_DESCRIPTION),
+                ResourceTypeEdge(v5Passkey, v5Passkey, UpdateAction.EDIT_APPEARANCE),
             )
 
         adjacencyMap = map

@@ -2,6 +2,7 @@ package com.passbolt.mobile.android.core.passphrasememorycache
 
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.passbolt.mobile.android.common.datarefresh.DataRefreshTrackingFlow
+import com.passbolt.mobile.android.common.time.TimeProvider
 import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
 import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +39,8 @@ internal val testCoroutineLaunchContext = TestCoroutineLaunchContext()
 @ExperimentalCoroutinesApi
 internal var testIsAuthRequiredOnEveryEntry = true
 
+internal val testTimeProvider = TestElapsedRealtimeProvider()
+
 @ExperimentalCoroutinesApi
 internal val testPassphraseMemoryCacheModule =
     module {
@@ -47,6 +50,7 @@ internal val testPassphraseMemoryCacheModule =
                 lifecycleOwner = get(named<ProcessLifecycleOwner>()),
                 dataRefreshTrackingFlow = get(),
                 authOnEveryEntryChecker = AuthOnEveryEntryChecker { testIsAuthRequiredOnEveryEntry },
+                timeProvider = testTimeProvider,
             )
         }
         factory<CoroutineLaunchContext> {
@@ -57,3 +61,18 @@ internal val testPassphraseMemoryCacheModule =
         }
         singleOf(::DataRefreshTrackingFlow)
     }
+
+internal class TestElapsedRealtimeProvider : TimeProvider {
+    @Volatile
+    private var elapsedRealtimeMillis = 0L
+
+    fun advanceBy(millis: Long) {
+        elapsedRealtimeMillis += millis
+    }
+
+    override fun getCurrentEpochSeconds(): Long = error("Not used")
+
+    override fun getCurrentEpochMillis(): Long = error("Not used")
+
+    override fun getElapsedRealtimeMillis(): Long = elapsedRealtimeMillis
+}

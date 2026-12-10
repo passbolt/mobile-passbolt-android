@@ -27,8 +27,10 @@ import com.passbolt.mobile.android.jsonmodel.JsonModel
 import com.passbolt.mobile.android.jsonmodel.delegates.NullableStringDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathNullableStringDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathSecretCustomFieldsDelegate
+import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathSecretPasskeyDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.RootRelativeJsonPathTotpDelegate
 import com.passbolt.mobile.android.jsonmodel.delegates.SecretCustomFieldsModel
+import com.passbolt.mobile.android.jsonmodel.delegates.SecretPasskeyModel
 import com.passbolt.mobile.android.jsonmodel.delegates.TotpSecret
 import com.passbolt.mobile.android.supportedresourceTypes.ContentType
 import com.passbolt.mobile.android.ui.OtpParseResult
@@ -52,6 +54,8 @@ class SecretJsonModel(
     var customFields: SecretCustomFieldsModel? by RootRelativeJsonPathSecretCustomFieldsDelegate(jsonPath = "custom_fields")
 
     var pinCode: String? by RootRelativeJsonPathNullableStringDelegate(jsonPath = "pin_code")
+
+    val passkey: SecretPasskeyModel? by RootRelativeJsonPathSecretPasskeyDelegate(jsonPath = "passkey")
 
     fun getPassword(contentType: ContentType): String? =
         when (contentType) {

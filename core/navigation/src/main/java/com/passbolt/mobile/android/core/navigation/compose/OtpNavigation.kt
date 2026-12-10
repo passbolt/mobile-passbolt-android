@@ -1,14 +1,13 @@
 package com.passbolt.mobile.android.core.navigation.compose
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.navigation3.runtime.result.rememberResultEventBus
 import com.passbolt.mobile.android.core.navigation.compose.keys.OtpNavigationKey.Otp
-import com.passbolt.mobile.android.core.navigation.compose.results.ResultEventBus
 import org.koin.compose.koinInject
 
 @Composable
 fun OtpNavigation(navigator: AppNavigator = koinInject()) {
-    val resultBus = remember { ResultEventBus() }
+    val resultBus = rememberResultEventBus()
 
     TabNavigationHost(
         initialKey = Otp,

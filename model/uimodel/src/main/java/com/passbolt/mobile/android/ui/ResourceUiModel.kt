@@ -53,6 +53,8 @@ data class ResourceUiModel(
 
 fun ResourceUiModel.contentType(): ContentType = ContentType.fromSlug(slug)
 
+fun ResourceUiModel.isPasskey() = contentType().isPasskey()
+
 fun ResourceUiModel.isFavourite() = favouriteId != null
 
 fun ResourceUiModel.isExpired() = expiry != null && !expiry.isInFuture()
@@ -119,6 +121,8 @@ data class MetadataJsonModel(
     var icon: MetadataIconModel? by RootRelativeJsonPathIconDelegate(jsonPath = "icon")
 
     var customFields: MetadataCustomFieldsModel? by RootRelativeJsonPathMetadataCustomFieldsDelegate(jsonPath = "custom_fields")
+
+    var passkey: MetadataPasskeyModel? by RootRelativeJsonPathPasskeyDelegate(jsonPath = "passkey")
 
     fun getMainUri(contentType: ContentType) =
         if (contentType.isV5()) {

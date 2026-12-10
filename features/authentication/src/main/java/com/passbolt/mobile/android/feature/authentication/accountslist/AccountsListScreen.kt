@@ -273,7 +273,7 @@ fun AccountsListScreen(
     if (state.showAccountRemovalConfirmation && state.accountToRemove != null) {
         ConfirmAlertDialog(
             titleResId = LocalizationR.string.are_you_sure,
-            messageResId = LocalizationR.string.accounts_list_remove_account_message,
+            message = stringResource(LocalizationR.string.accounts_list_remove_account_message, state.accountToRemove.label),
             positiveButtonResId = LocalizationR.string.accounts_list_remove_account,
             onConfirm = { onIntent(ConfirmRemoveAccount(state.accountToRemove)) },
             onDismiss = { onIntent(DismissRemoveAccountDialog) },
@@ -294,14 +294,14 @@ private fun AccountsListScreenAuthPreview() {
                         listOf(
                             AccountModel(
                                 userId = "1",
-                                title = "Ada Lovelace",
+                                label = "Ada Lovelace",
                                 email = "ada@passbolt.com",
                                 avatar = null,
                                 url = "https://passbolt.com",
                             ),
                             AccountModel(
                                 userId = "2",
-                                title = "Betty",
+                                label = "Betty",
                                 email = "betty@passbolt.com",
                                 avatar = null,
                                 url = "https://passbolt.com",
@@ -328,7 +328,7 @@ private fun AccountsListScreenManagePreview() {
                         listOf(
                             AccountModel(
                                 userId = "1",
-                                title = "Ada Lovelace",
+                                label = "Ada Lovelace",
                                 email = "ada@passbolt.com",
                                 avatar = null,
                                 url = "https://passbolt.com",
@@ -354,7 +354,7 @@ private fun AccountsListScreenManageRemoveModePreview() {
                         listOf(
                             AccountModel(
                                 userId = "1",
-                                title = "Ada Lovelace",
+                                label = "Ada Lovelace",
                                 email = "ada@passbolt.com",
                                 avatar = null,
                                 url = "https://passbolt.com",

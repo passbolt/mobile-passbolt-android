@@ -10,12 +10,15 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.core.net.toUri
 import com.passbolt.mobile.android.common.ResourceDimenProvider
+import com.passbolt.mobile.android.common.urimatcher.UrlMetadata
 import com.passbolt.mobile.android.core.autofill.system.AutofillField
 import com.passbolt.mobile.android.core.autofill.system.AutofillHintsFactory
 import com.passbolt.mobile.android.core.autofill.system.BrowserSignatureVerifier
 import com.passbolt.mobile.android.core.navigation.AutofillType
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import timber.log.Timber
 
 /**
  * Passbolt - Open source password manager for teams
@@ -47,11 +50,11 @@ class AccessibilityOperationsProvider(
 ) {
     fun fillNode(
         node: AccessibilityNodeInfo,
-        value: String,
+        value: ByteArray,
     ) {
         val bundle =
             Bundle().apply {
-                putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                putString(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, String(value))
             }
         node.performAction(ACTION_SET_TEXT, bundle)
     }
@@ -102,16 +105,22 @@ class AccessibilityOperationsProvider(
     }
 
     fun needToAutofill(
-        lastFill: AccessibilityCommunicator.LastFill?,
+        pendingFillUriString: String?,
         currentUriString: String?,
     ): Boolean {
-        if (lastFill == null) {
-            return false
+        val pendingFillUrl = pendingFillUriString?.toHttpUrlOrNull()
+        val currentUrl = currentUriString?.toHttpUrlOrNull()
+        return if (pendingFillUrl != null && currentUrl != null) {
+            isSameOrigin(pendingFillUrl, currentUrl)
+        } else {
+            pendingFillUriString != null && pendingFillUriString == currentUriString
         }
-        val lastHost = lastFill.uri?.toUri()?.host
-        val currentHost = currentUriString?.toUri()?.host
-        return lastHost != null && lastHost == currentHost
     }
+
+    private fun isSameOrigin(
+        first: HttpUrl,
+        second: HttpUrl,
+    ): Boolean = first.scheme == second.scheme && first.host == second.host && first.port == second.port
 
     fun getUri(root: AccessibilityNodeInfo): String? {
         val uri = ANDROID_APP_PROTOCOL + root.packageName
@@ -123,40 +132,19 @@ class AccessibilityOperationsProvider(
                         "${root.packageName}:id/${browser.viewId}",
                     ).firstOrNull() ?: return null
 
-            return extractUri(uri, addressNode)
+            return extractUri(addressNode)
         }
         return uri
     }
 
-    private fun extractUri(
-        uri: String,
-        addressNode: AccessibilityNodeInfo,
-    ): String {
-        if (addressNode.text == null) {
-            return uri
+    private fun extractUri(addressNode: AccessibilityNodeInfo): String? {
+        val address = addressNode.text?.toString() ?: return null
+        val uri = if (UrlMetadata.hasProtocol(address)) address else "https://$address"
+        if (uri.toHttpUrlOrNull() == null) {
+            Timber.d("Address bar does not hold a http(s) address with a host - no uri")
+            return null
         }
-        val newUri = addressNode.text
-        var extractedUri = uri
-        if (newUri != null && newUri.contains(".")) {
-            val hasHttpProtocol = uri.startsWith("http://") || uri.startsWith("https://")
-            if (!hasHttpProtocol) {
-                try {
-                    "https://$newUri".toUri()
-                    extractedUri = "https://$newUri"
-                } catch (_: Exception) {
-                    // ignoring
-                }
-            } else {
-                try {
-                    newUri.toString().toUri()
-                    extractedUri = newUri.toString()
-                } catch (_: Exception) {
-                    // ignoring
-                }
-            }
-        }
-
-        return extractedUri
+        return uri
     }
 
     fun getOverlayAnchorPosition(

@@ -7,15 +7,15 @@ import com.passbolt.mobile.android.core.mvp.authentication.SessionRefreshTrackin
 import com.passbolt.mobile.android.core.mvp.authentication.UnauthenticatedReason
 import com.passbolt.mobile.android.core.navigation.AppForegroundListener
 import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCache
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
-import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.Ready
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.ServerUnavailable
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionReadiness.SignInRequired
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
-import java.time.ZonedDateTime
 
 /**
  * Passbolt - Open source password manager for teams
@@ -40,7 +40,7 @@ import java.time.ZonedDateTime
  * @since v1.0
  */
 
-private const val SESSION_DURATION_BEFORE_SKEW_SECONDS = 30L
+internal const val SESSION_DURATION_BEFORE_SKEW_SECONDS = 30L
 
 /**
  * Runs operation which requires authentication (backed or local passphrase). If operation has unauthenticated status
@@ -49,8 +49,7 @@ private const val SESSION_DURATION_BEFORE_SKEW_SECONDS = 30L
  *
  */
 class AuthenticatedOperationRunner : KoinComponent {
-    private val refreshSessionUseCase: RefreshSessionUseCase by inject()
-    private val getSessionExpiryUseCase: GetSessionExpiryUseCase by inject()
+    private val backendSessionResolver: BackendSessionResolver by inject()
     private val passphraseMemoryCache: PassphraseMemoryCache by inject()
     private val appForegroundListener: AppForegroundListener by inject()
     private val sessionRefreshTrackingFlow: SessionRefreshTrackingFlow by inject()
@@ -106,43 +105,11 @@ class AuthenticatedOperationRunner : KoinComponent {
         }
     }
 
-    private suspend fun isFullSignInNeeded() =
-        when (val sessionExpiry = getSessionExpiryUseCase.execute(Unit)) {
-            is GetSessionExpiryUseCase.Output.NoJwt -> {
-                Timber.d("[Session] Access token expiry is null")
-                true
-            }
-            is GetSessionExpiryUseCase.Output.JwtAlreadyExpired -> {
-                Timber.d("[Session] Session is expired, refreshing in background")
-                !backgroundRefreshSessionSessionSucceeded()
-            }
-            is GetSessionExpiryUseCase.Output.JwtWillExpire -> {
-                if (!sessionExpiry.accessTokenExpirySeconds.isAfter(
-                        ZonedDateTime.now().plusSeconds(SESSION_DURATION_BEFORE_SKEW_SECONDS),
-                    )
-                ) {
-                    Timber.d("[Session] Session may end before finishing current request, refreshing in background")
-                    !backgroundRefreshSessionSessionSucceeded()
-                } else {
-                    Timber.d("[Session] Session is valid for request")
-                    false
-                }
-            }
+    private suspend fun isFullSignInNeeded(): Boolean =
+        when (backendSessionResolver.resolve()) {
+            Ready -> false
+            SignInRequired, ServerUnavailable -> true
         }
-
-    private suspend fun backgroundRefreshSessionSessionSucceeded(): Boolean {
-        Timber.d("[Session] Starting background session refresh")
-        return when (refreshSessionUseCase.execute(Unit)) {
-            is RefreshSessionUseCase.Output.Success -> {
-                Timber.d("[Session] Background session refresh succeeded")
-                true
-            }
-            is RefreshSessionUseCase.Output.Failure -> {
-                Timber.d("[Session] Background session refresh did not succeed - launching sign in")
-                false
-            }
-        }
-    }
 
     private suspend fun authenticateUsingSignInUi(reason: UnauthenticatedReason) {
         if (!appForegroundListener.isForeground()) {

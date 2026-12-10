@@ -1,6 +1,5 @@
 package com.passbolt.mobile.android.core.ui.switch
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,9 +24,12 @@ fun TextSwitch(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.Companion.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
         Switch(
             checked = isChecked,
             onCheckedChange = onCheckedChange,

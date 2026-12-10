@@ -167,7 +167,7 @@ class CreateResourceInteractor(
     @Suppress("NestedBlockDepth")
     // https://drive.google.com/file/d/1lqiF0ajpuvx1xaZ74aSSjxiDLMGPBXVa/view?usp=drive_link
     private suspend fun getResourceExpiry(contentType: ContentType): ZonedDateTime? =
-        if (SupportedContentTypes.resourcesSlugsSupportingExpiry.contains(contentType)) {
+        if (SupportedContentTypes.resourcesSlugsWithDefaultExpiryOnCreate.contains(contentType)) {
             val expirySettings = passwordExpirySettingsUseCase.execute(Unit)
             if (expirySettings.automaticUpdate) {
                 if (expirySettings.defaultExpiryPeriodDays != null) {

@@ -47,6 +47,7 @@ class SignOutUseCase(
     private val sessionRepository: SessionRepository,
     private val signOutIdlingResource: SignOutIdlingResource,
     private val runtimeAuthenticatedFlag: RuntimeAuthenticatedFlag,
+    private val systemPromptCipherHolder: SystemPromptCipherHolder,
 ) : AsyncUseCase<Unit, SignOutUseCase.Output> {
     override suspend fun execute(input: Unit): Output {
         Timber.d("Signing out")
@@ -54,6 +55,7 @@ class SignOutUseCase(
         runtimeAuthenticatedFlag.isAuthenticated = false
         val serverSignOutStatus = signOutFromServer()
         passphraseMemoryCache.clear()
+        systemPromptCipherHolder.discard()
         getSelectedAccountUseCase.execute(Unit).selectedAccount?.let { selectedAccount ->
             sessionRepository.removeSession(selectedAccount)
             removePermissionsSnapshotUseCase.execute(UserIdInput(selectedAccount))

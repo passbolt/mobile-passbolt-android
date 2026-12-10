@@ -73,6 +73,7 @@ class StartUpViewModelTest : KoinTest {
             whenever(getAccountsUseCase.execute(Unit)) doReturn GetAccountsUseCase.Output(emptySet())
 
             val viewModel: StartUpViewModel = get { parametersOf(null) }
+            advanceUntilIdle()
 
             viewModel.sideEffect.test {
                 val effect = assertIs<NavigateToSetup>(awaitItem())
@@ -87,6 +88,7 @@ class StartUpViewModelTest : KoinTest {
             whenever(getAccountsUseCase.execute(Unit)) doReturn GetAccountsUseCase.Output(setOf("userId"))
 
             val viewModel: StartUpViewModel = get { parametersOf(null) }
+            advanceUntilIdle()
 
             viewModel.sideEffect.test {
                 assertIs<NavigateToSignIn>(awaitItem())
@@ -112,6 +114,7 @@ class StartUpViewModelTest : KoinTest {
             whenever(getAccountsUseCase.execute(Unit)) doReturn GetAccountsUseCase.Output(setOf("existingUser"))
 
             val viewModel: StartUpViewModel = get { parametersOf(accountSetupData) }
+            advanceUntilIdle()
 
             viewModel.sideEffect.test {
                 val effect = assertIs<NavigateToSetup>(awaitItem())

@@ -145,8 +145,8 @@ class RefreshSessionUseCaseTest : KoinTest {
                 ).awaitAll()
 
             assertThat(results).containsExactly(
-                RefreshSessionUseCase.Output.Failure,
-                RefreshSessionUseCase.Output.Failure,
+                RefreshSessionUseCase.Output.Failure(DomainResult.Incomplete.Error(UNKNOWN, null)),
+                RefreshSessionUseCase.Output.Failure(DomainResult.Incomplete.Error(UNKNOWN, null)),
             )
             verify(mockAuthRepository, times(1)).refreshSession(CURRENT_REFRESH_TOKEN, SERVER_USER_ID)
             verify(mockSessionRepository, never()).saveSession(any(), any(), any())

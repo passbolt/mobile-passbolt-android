@@ -36,6 +36,12 @@ interface AutofillInformationProvider {
 
     fun getChromeNativeAutofillStatus(): ChromeNativeAutofillStatus
 
+    fun isCredentialProviderSupported(): Boolean
+
+    fun isCredentialProviderPickerSupported(): Boolean
+
+    fun isPassboltCredentialProviderSet(): Boolean
+
     enum class ChromeNativeAutofillStatus {
         NOT_SUPPORTED,
         ENABLED,

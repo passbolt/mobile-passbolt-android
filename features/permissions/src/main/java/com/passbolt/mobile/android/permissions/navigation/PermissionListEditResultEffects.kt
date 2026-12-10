@@ -1,8 +1,8 @@
 package com.passbolt.mobile.android.permissions.navigation
 
 import androidx.compose.runtime.Composable
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
-import com.passbolt.mobile.android.core.navigation.compose.results.ResultEffect
+import androidx.navigation3.runtime.result.LocalResultEventBus
+import androidx.navigation3.runtime.result.ResultEffect
 import com.passbolt.mobile.android.ui.PermissionModelUi
 import com.passbolt.mobile.android.ui.PermissionModelUi.GroupPermissionModel
 import com.passbolt.mobile.android.ui.PermissionModelUi.UserPermissionModel
@@ -38,7 +38,7 @@ internal fun PermissionListEditResultEffects(
     onDeleteGroupPermission: (GroupPermissionModel) -> Unit,
     onAddShareRecipients: (List<PermissionModelUi>?) -> Unit,
 ) {
-    val resultBus = NavigationResultEventBus.current
+    val resultBus = LocalResultEventBus.current
 
     ResultEffect<GroupPermissionModifiedResult>(resultBus) { result ->
         onModifyGroupPermission(result.permission)

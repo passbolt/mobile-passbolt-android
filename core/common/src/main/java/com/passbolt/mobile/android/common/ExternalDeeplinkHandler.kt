@@ -2,6 +2,7 @@ package com.passbolt.mobile.android.common
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -66,6 +67,21 @@ class ExternalDeeplinkHandler {
         }
     }
 
+    fun openCredentialProviderSettings(context: Context) {
+        val credentialProviderSettingsIntent =
+            Intent(CREDENTIAL_PROVIDER_SETTINGS_ACTION)
+                .apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                }
+
+        runCatching {
+            context.startActivity(credentialProviderSettingsIntent)
+        }.onFailure {
+            Timber.e(it, "Credential provider settings are unavailable on this device, opening the system settings instead")
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
     fun openAccessibilitySettings(context: Context) {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         context.startActivity(intent)
@@ -80,8 +96,22 @@ class ExternalDeeplinkHandler {
         context.startActivity(intent)
     }
 
+    fun openBiometricEnrollment(context: Context) {
+        val enrollmentIntent =
+            Intent(Settings.ACTION_BIOMETRIC_ENROLL)
+                .putExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, BIOMETRIC_STRONG)
+
+        runCatching {
+            context.startActivity(enrollmentIntent)
+        }.onFailure {
+            Timber.e(it, "Biometric enrollment is unavailable on this device, opening the system settings instead")
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
     private companion object {
         private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
         private const val DEFAULT_SCHEME = "https://"
+        private const val CREDENTIAL_PROVIDER_SETTINGS_ACTION = "android.settings.CREDENTIAL_PROVIDER"
     }
 }

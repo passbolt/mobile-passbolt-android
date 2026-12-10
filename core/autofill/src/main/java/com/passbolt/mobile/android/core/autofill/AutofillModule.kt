@@ -5,6 +5,7 @@ import com.passbolt.mobile.android.core.autofill.accessibility.AccessibilityComm
 import com.passbolt.mobile.android.core.autofill.accessibility.AccessibilityOperationsProvider
 import com.passbolt.mobile.android.core.autofill.accessibility.TrustedBrowserPackages
 import com.passbolt.mobile.android.core.autofill.conflict.DetectSystemAutofillConflict
+import com.passbolt.mobile.android.core.autofill.credentialprovider.ShouldUseCredentialProviderPicker
 import com.passbolt.mobile.android.core.autofill.system.AutofillHintsFactory
 import com.passbolt.mobile.android.core.autofill.system.BrowserSignatureVerifier
 import com.passbolt.mobile.android.core.autofill.system.FillableInputsFinder
@@ -53,4 +54,5 @@ val autofillModule =
             )
         }
         factoryOf(::DetectSystemAutofillConflict) bind DetectAutofillConflict::class
+        factoryOf(::ShouldUseCredentialProviderPicker)
     }

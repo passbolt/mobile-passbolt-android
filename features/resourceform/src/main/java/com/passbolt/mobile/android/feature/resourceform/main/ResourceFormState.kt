@@ -30,6 +30,7 @@ data class ResourceFormState(
     val totpData: TotpData = TotpData(),
     val noteData: NoteData = NoteData(),
     val pinCodeData: PinCodeData = PinCodeData(),
+    val passkeyData: PasskeyData = PasskeyData(),
     val showUpgradePanel: Boolean = false,
     val metadataKeyModifiedDialog: NewMetadataKeyToTrustModel? = null,
     val metadataKeyDeletedDialog: TrustedKeyDeletedModel? = null,
@@ -66,6 +67,13 @@ data class PinCodeData(
     val pinCode: String = "",
     val length: Int = PinCodeUiModel.DEFAULT_LENGTH,
     val pinCodeError: PinCodeValidationError? = null,
+)
+
+data class PasskeyData(
+    val relyingPartyId: String = "",
+    val username: String = "",
+    val website: String = "",
+    val displayName: String = "",
 )
 
 enum class PasswordWarningType {

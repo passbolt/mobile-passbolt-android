@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 eclipse-temurin:21.0.12_8-jdk-noble@sha256:2fc8306f51cd8c1582b972213f3115300074084ec4f9060448454f04ecbd941b
+FROM --platform=linux/amd64 eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:5f9489c60984e9715afba8e7da353e9d78d2a38c0517662f5cc29fc8094efe1f
 
 ENV ANDROID_HOME="/usr/local/android-sdk" \
     ANDROID_SDK_ROOT="/usr/local/android-sdk" \
@@ -11,13 +11,15 @@ ENV ANDROID_HOME="/usr/local/android-sdk" \
 # git + config: needed for gradle lockfiles verification
 # jdk 17: gradle compile toolchain (gradle daemon toolchain runs on jdk 21)
 # python3: required by gcloud cli
+# jq: needed by the firebase app distribution job to set up the WLIF impersonation credentials
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         wget \
         unzip \
         git \
-        openjdk-17-jdk-headless \
+        'openjdk-17-jdk-headless=17.0.21.1*' \
         python3 \
+        jq \
     && git config --system --add safe.directory '*' \
     && rm -rf /var/lib/apt/lists/*
 

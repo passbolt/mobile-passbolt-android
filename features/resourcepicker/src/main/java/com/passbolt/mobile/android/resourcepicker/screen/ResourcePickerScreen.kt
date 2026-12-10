@@ -43,10 +43,10 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.passbolt.mobile.android.core.compose.SideEffectDispatcher
 import com.passbolt.mobile.android.core.compose.rememberDebouncedBoolean
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourcePickerResultEvent
 import com.passbolt.mobile.android.core.ui.button.PrimaryButton
 import com.passbolt.mobile.android.core.ui.dialogs.ConfirmAlertDialog
@@ -82,7 +82,7 @@ internal fun ResourcePickerScreen(
     val state = viewModel.viewState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    val resultBus = NavigationResultEventBus.current
+    val resultBus = LocalResultEventBus.current
     val errorColor = colorResource(CoreUiR.color.red)
 
     ResourcePickerScreen(
@@ -196,7 +196,7 @@ private fun ResourcePickerScreen(
                 val confirmationModel = confirmationModelFactory.create(state.confirmationType)
                 ConfirmAlertDialog(
                     titleResId = confirmationModel.titleResId,
-                    messageResId = confirmationModel.messageResId,
+                    message = stringResource(confirmationModel.messageResId),
                     positiveButtonResId = confirmationModel.positiveButtonResId,
                     onConfirm = { onIntent(ConfirmOtpLink(state.pickAction)) },
                     onDismiss = { onIntent(CloseConfirmationDialog) },

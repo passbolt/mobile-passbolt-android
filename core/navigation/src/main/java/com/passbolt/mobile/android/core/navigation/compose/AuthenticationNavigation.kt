@@ -7,13 +7,13 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.runtime.result.rememberResultEventBus
+import androidx.navigation3.runtime.result.rememberResultEventBusNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.passbolt.mobile.android.core.navigation.ActivityIntents
 import com.passbolt.mobile.android.core.navigation.AppContext
 import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNavigationKey.AccountsList
 import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNavigationKey.Auth
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
-import com.passbolt.mobile.android.core.navigation.compose.results.ResultEventBus
 import org.koin.compose.koinInject
 
 @Composable
@@ -24,7 +24,7 @@ fun AuthenticationNavigation(
     initialUserId: String?,
     navigator: AppNavigator = koinInject(),
 ) {
-    val resultBus = remember { ResultEventBus() }
+    val resultBus = rememberResultEventBus()
     val authParams = remember { AuthenticationParams(authConfig, appContext) }
 
     val initialKeys: Array<NavKey> =
@@ -42,7 +42,6 @@ fun AuthenticationNavigation(
     val featureModulesNavigation = injectFeatureModulesNavigation(NavigationHostFeatures.authentication)
 
     CompositionLocalProvider(
-        NavigationResultEventBus provides resultBus,
         LocalAuthenticationParams provides authParams,
     ) {
         NavDisplay(
@@ -52,6 +51,7 @@ fun AuthenticationNavigation(
                 listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
+                    rememberResultEventBusNavEntryDecorator(resultBus),
                 ),
             entryProvider = featureEntryProvider(featureModulesNavigation, unknownDestinationFallback(navigator)),
             transitionSpec = { horizontalSlideTransition },

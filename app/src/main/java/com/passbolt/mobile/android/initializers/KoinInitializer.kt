@@ -27,6 +27,7 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.startup.Initializer
 import com.passbolt.mobile.android.appModule
+import com.passbolt.mobile.android.assetlinks.assetLinksModule
 import com.passbolt.mobile.android.common.commonModule
 import com.passbolt.mobile.android.core.accounts.accountsCoreModule
 import com.passbolt.mobile.android.core.autofill.autofillModule
@@ -46,6 +47,7 @@ import com.passbolt.mobile.android.core.passwordgenerator.passwordGeneratorModul
 import com.passbolt.mobile.android.core.qrscan.barcodeScanModule
 import com.passbolt.mobile.android.core.resourcetypes.resourceTypesModule
 import com.passbolt.mobile.android.core.security.securityModule
+import com.passbolt.mobile.android.core.webauthn.webAuthnModule
 import com.passbolt.mobile.android.createFolderModule
 import com.passbolt.mobile.android.createresourcemenu.createResourceMenuModule
 import com.passbolt.mobile.android.data.accounts.accountsDataModule
@@ -98,6 +100,7 @@ import com.passbolt.mobile.android.encryptedstorage.encryptedStorageModule
 import com.passbolt.mobile.android.feature.accountdetails.accountDetailsModule
 import com.passbolt.mobile.android.feature.authenticationModule
 import com.passbolt.mobile.android.feature.autofill.autofillResourcesModule
+import com.passbolt.mobile.android.feature.credentialmanager.credentialManagerModule
 import com.passbolt.mobile.android.feature.home.homeModule
 import com.passbolt.mobile.android.feature.main.mainModule
 import com.passbolt.mobile.android.feature.otp.otpModule
@@ -232,7 +235,10 @@ class KoinInitializer : Initializer<Unit> {
                 mfaDomainModule,
                 mfaDataModule,
                 pwnedPasswordsApiModule,
+                assetLinksModule,
                 passwordGeneratorModule,
+                webAuthnModule,
+                credentialManagerModule,
                 metadataDataModule,
                 metadataDomainModule,
                 encryptedStorageModule,

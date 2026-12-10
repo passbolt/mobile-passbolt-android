@@ -26,7 +26,9 @@ package com.passbolt.mobile.android.common.urimatcher
 import com.passbolt.mobile.android.common.urimatcher.UrlMetadata.ProtocolValue
 import timber.log.Timber
 
-class AutofillUriMatcher {
+class AutofillUriMatcher(
+    private val publicSuffixChecker: PublicSuffixChecker,
+) {
     fun isMatching(
         autofillUrl: String?,
         uris: List<String>,
@@ -48,7 +50,7 @@ class AutofillUriMatcher {
                     resourceURL.protocolValue == ProtocolValue.None
             val hostsMatch =
                 autofillUrlMetadata.host == resourceURL.host ||
-                    isSubdomain(autofillUrlMetadata.host, resourceURL.host)
+                    isSubdomainOfRegistrableHost(autofillUrlMetadata.host, resourceURL.host)
             val portsMatch =
                 autofillUrlMetadata.port == resourceURL.port ||
                     resourceURL.port == UrlMetadata.Port.None
@@ -59,6 +61,11 @@ class AutofillUriMatcher {
             false
         }
     }
+
+    private fun isSubdomainOfRegistrableHost(
+        child: String,
+        parent: String,
+    ): Boolean = isSubdomain(child, parent) && !publicSuffixChecker.isPublicSuffix(parent)
 
     fun isSubdomain(
         child: String,

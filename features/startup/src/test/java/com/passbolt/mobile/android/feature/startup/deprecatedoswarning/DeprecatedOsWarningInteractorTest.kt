@@ -117,6 +117,7 @@ class DeprecatedOsWarningInteractorTest {
             isApiFetchPageSizeManuallySet = false,
             accessibilityPoliciesConsentGiven = false,
             deprecatedOsWarningHiddenForSdk = hiddenForSdk,
+            isLocalNetworkPermissionDialogHidden = false,
         )
 
     private companion object {

@@ -29,4 +29,5 @@ enum class LeadingContentType {
     CUSTOM_FIELDS,
     STANDALONE_NOTE,
     PIN_CODE,
+    PASSKEY,
 }

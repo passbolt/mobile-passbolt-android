@@ -8,7 +8,6 @@
     <string name="got_it">Uppfattat</string>
     <string name="try_again">Försök igen</string>
     <string name="continue_label">Fortsätt</string>
-    <string name="copied_info">%s kopierades!</string>
     <string name="stop_scanning">Sluta skanna</string>
     <string name="delete">Radera</string>
     <string name="are_you_sure">Är du säker?</string>
@@ -170,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Kontot finns inte</string>
     <string name="dialog_account_does_not_exist_subtitle">Kontot har raderats eller avstängts.</string>
     <string name="dialog_account_does_not_exist_connect_account">Anslut till ett befintligt konto</string>
-    <string name="dialog_mfa_mfa">Multi-faktor autentisering</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Duo multi-faktor autentisering</string>
     <string name="dialog_mfa_scan_youbikey">Skanna din YubiKey</string>

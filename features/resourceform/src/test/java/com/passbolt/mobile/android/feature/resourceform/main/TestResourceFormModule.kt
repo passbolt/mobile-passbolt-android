@@ -38,6 +38,8 @@ import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceP
 import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
 import com.passbolt.mobile.android.entity.featureflags.FeatureFlagsModel
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.featureflags.usecase.GetFeatureFlagsUseCase
 import com.passbolt.mobile.android.jsonmodel.JSON_MODEL_GSON
 import com.passbolt.mobile.android.jsonmodel.jsonpathops.JsonPathJsonPathOps
@@ -93,6 +95,7 @@ internal val DEFAULT_TEST_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = false,
         canUpdatePasswordPolicies = false,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val mockGetPasswordPoliciesUseCase = mock<GetPasswordPoliciesUseCase>()
@@ -134,6 +137,7 @@ internal val DEFAULT_FEATURE_FLAGS =
         arePasswordPoliciesAvailable = false,
         canUpdatePasswordPolicies = false,
         isV5MetadataAvailable = false,
+        isPasskeyProviderEnabled = true,
     )
 
 internal val DEFAULT_METADATA_TYPES_SETTINGS =
@@ -175,6 +179,8 @@ internal val testResourceFormModule =
         }
 
         single { mock<GetSessionExpiryUseCase>() }
+        single { mock<RefreshSessionUseCase>() }
+        singleOf(::BackendSessionResolver)
         single { mock<PassphraseMemoryCache>() }
 
         viewModel { params ->

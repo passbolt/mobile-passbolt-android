@@ -55,6 +55,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.LocalResultEventBus
+import androidx.navigation3.runtime.result.ResultEffect
 import com.passbolt.mobile.android.core.clipboard.ClipboardAccess
 import com.passbolt.mobile.android.core.compose.PassboltTheme
 import com.passbolt.mobile.android.core.compose.SideEffectDispatcher
@@ -65,12 +67,11 @@ import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavig
 import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavigationKey.Permissions
 import com.passbolt.mobile.android.core.navigation.compose.keys.ResourceFormNavigationKey.MainResourceForm
 import com.passbolt.mobile.android.core.navigation.compose.keys.TagsDetailsNavigationKey.ResourceTags
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourceDetailsCompleteResult
 import com.passbolt.mobile.android.core.navigation.compose.results.ResourceFormCompleteResult
-import com.passbolt.mobile.android.core.navigation.compose.results.ResultEffect
 import com.passbolt.mobile.android.core.security.flagsecure.FlagSecureEffect
 import com.passbolt.mobile.android.core.ui.dialogs.ConfirmResourceDeleteAlertDialog
+import com.passbolt.mobile.android.core.ui.dialogs.getResourceDeleteConfirmationMessage
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
 import com.passbolt.mobile.android.core.ui.snackbar.ColoredSnackbarVisuals
 import com.passbolt.mobile.android.core.ui.topbar.BackNavigationIcon
@@ -110,6 +111,7 @@ import com.passbolt.mobile.android.feature.resourcedetails.details.ResourceDetai
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.CustomFieldsSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.MetadataSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.NoteSection
+import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PasskeySection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PasswordSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.PinCodeSection
 import com.passbolt.mobile.android.feature.resourcedetails.details.ui.ResourceHeader
@@ -145,7 +147,7 @@ fun ResourceDetailsScreen(
     val state = viewModel.viewState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    val resultBus = NavigationResultEventBus.current
+    val resultBus = LocalResultEventBus.current
     val errorColor = colorResource(CoreUiR.color.red)
     val successColor = colorResource(CoreUiR.color.green)
 
@@ -274,6 +276,8 @@ fun ResourceDetailsScreen(
     resourceIcon: Drawable?,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -327,6 +331,7 @@ fun ResourceDetailsScreen(
                     isVisible = state.showDeleteResourceConfirmationDialog,
                     onConfirm = { onIntent(ConfirmDeleteResource) },
                     onDismiss = { onIntent(CloseDeleteConfirmationDialog) },
+                    message = getResourceDeleteConfirmationMessage(context, state.resourceData.resourceModel),
                 )
 
                 ProgressDialog(state.isLoading)
@@ -395,6 +400,22 @@ private fun ResourceDetailsContent(
                 isPasswordUnmasked = state.passwordData.isPasswordVisible,
                 showPassword = state.passwordData.showPasswordItem,
                 showPasswordEyeIcon = state.passwordData.showPasswordEyeIcon,
+                onIntent = onIntent,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+
+        if (state.showPasskeySection) {
+            val resource = state.requiredResourceModel
+            PasskeySection(
+                relyingPartyId =
+                    resource.metadataJsonModel.passkey
+                        ?.rpId
+                        .orEmpty(),
+                username = resource.metadataJsonModel.username.orEmpty(),
+                mainUri = state.metadataData.mainUri,
+                supportsPrf = resource.metadataJsonModel.passkey?.prfSupport == true,
+                modified = resource.modified,
                 onIntent = onIntent,
                 modifier = Modifier.padding(top = 16.dp),
             )

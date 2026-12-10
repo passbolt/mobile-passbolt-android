@@ -37,6 +37,7 @@ import com.passbolt.mobile.android.domain.permissionsconfirmation.usecase.GetPer
 import com.passbolt.mobile.android.domain.resources.actions.ResourceShareActionsInteractor
 import com.passbolt.mobile.android.domain.resources.actions.ShareActionResult
 import com.passbolt.mobile.android.domain.resources.usecase.CreatePermissionsSnapshotInteractor
+import com.passbolt.mobile.android.domain.resources.usecase.db.GetLocalResourceUseCase
 import com.passbolt.mobile.android.domain.users.usecase.GetLocalCurrentUserUseCase
 import com.passbolt.mobile.android.domain.users.usecase.UsersInteractor
 import com.passbolt.mobile.android.feature.authentication.session.runAuthenticatedOperation
@@ -74,6 +75,7 @@ import com.passbolt.mobile.android.ui.PermissionModelUi.UserPermissionModel
 import com.passbolt.mobile.android.ui.PermissionsMode.EDIT
 import com.passbolt.mobile.android.ui.PermissionsMode.VIEW
 import com.passbolt.mobile.android.ui.UserWithAvatar
+import com.passbolt.mobile.android.ui.isPasskey
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -82,6 +84,7 @@ class ConfirmPermissionsViewModel(
     private val confirmMode: ConfirmPermissionsMode,
     private val driftedEntityNames: List<String>?,
     private val createPermissionsSnapshotInteractor: CreatePermissionsSnapshotInteractor,
+    private val getLocalResourceUseCase: GetLocalResourceUseCase,
     private val resourceShareActionsInteractor: ResourceShareActionsInteractor,
     private val metadataPrivateKeysHelperInteractor: MetadataPrivateKeysHelperInteractor,
     private val getPermissionsSnapshotUseCase: GetPermissionsSnapshotUseCase,
@@ -97,6 +100,7 @@ class ConfirmPermissionsViewModel(
     ) {
     init {
         loadSnapshotPermissions()
+        loadPasskeyShareWarning()
         refreshUsersAndGroups()
         showDriftInfoIfReopenedAfterDrift()
     }
@@ -158,6 +162,33 @@ class ConfirmPermissionsViewModel(
             is ConfirmPermissionsMode.Edit -> createPermissionsSnapshotInteractor.createForResource(confirmMode.resourceId)
             is ConfirmPermissionsMode.Share -> createPermissionsSnapshotInteractor.createForResource(confirmMode.resourceId)
         }
+
+    private fun loadPasskeyShareWarning() {
+        val resourceId =
+            when (confirmMode) {
+                is ConfirmPermissionsMode.Create -> return
+                is ConfirmPermissionsMode.Edit -> confirmMode.resourceId
+                is ConfirmPermissionsMode.Share -> confirmMode.resourceId
+            }
+        viewModelScope.launch(coroutineLaunchContext.io) {
+            try {
+                val resource = getLocalResourceUseCase.execute(GetLocalResourceUseCase.Input(resourceId)).resource
+                if (resource.isPasskey()) {
+                    updateViewState {
+                        copy(
+                            showPasskeyShareWarning = true,
+                            passkeyRelyingPartyId =
+                                resource.metadataJsonModel.passkey
+                                    ?.rpId
+                                    .orEmpty(),
+                        )
+                    }
+                }
+            } catch (_: IllegalStateException) {
+                Timber.d("Resource for the permissions confirmation is not available locally")
+            }
+        }
+    }
 
     private fun showCreateModePermissions(
         snapshot: PermissionsSnapshot,

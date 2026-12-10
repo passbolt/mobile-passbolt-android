@@ -25,4 +25,5 @@ package com.passbolt.mobile.android.domain.preferences
 
 data class AccountFlagsUpdate(
     val wasChromeNativeAutofillDialogShown: Boolean? = null,
+    val wasCredentialProviderDialogShown: Boolean? = null,
 )

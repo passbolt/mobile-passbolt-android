@@ -101,6 +101,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel = get()
@@ -126,6 +127,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel = get()
@@ -152,6 +154,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel =
@@ -183,6 +186,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 )
 
             viewModel =

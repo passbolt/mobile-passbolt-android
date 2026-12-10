@@ -47,13 +47,13 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.passbolt.mobile.android.core.compose.SideEffectDispatcher
 import com.passbolt.mobile.android.core.fulldatarefresh.service.DataRefreshService
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
 import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavigationKey.GroupPermissionDetails
 import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavigationKey.PermissionRecipients
 import com.passbolt.mobile.android.core.navigation.compose.keys.PermissionsNavigationKey.UserPermissionDetails
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
 import com.passbolt.mobile.android.core.navigation.compose.results.PermissionsConfirmedResult
 import com.passbolt.mobile.android.core.navigation.compose.results.ShareCompleteResult
 import com.passbolt.mobile.android.core.ui.banner.WarningBanner
@@ -96,7 +96,7 @@ fun ConfirmPermissionsScreen(
     navigator: AppNavigator = koinInject(),
 ) {
     val context = LocalContext.current
-    val resultBus = NavigationResultEventBus.current
+    val resultBus = LocalResultEventBus.current
     val state = viewModel.viewState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -181,7 +181,7 @@ fun ConfirmPermissionsScreen(
 }
 
 @Composable
-private fun ConfirmPermissionsScreen(
+fun ConfirmPermissionsScreen(
     state: ConfirmPermissionsState,
     onIntent: (ConfirmPermissionsIntent) -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -237,6 +237,12 @@ private fun ConfirmPermissionsScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
+            if (state.showPasskeyShareWarning) {
+                WarningBanner(
+                    text = stringResource(LocalizationR.string.confirm_permissions_passkey_share_warning, state.passkeyRelyingPartyId),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             state.indirectAccessWarning?.let { warning ->
                 WarningBanner(
                     text = getIndirectAccessWarningMessage(LocalContext.current, warning),

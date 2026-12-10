@@ -27,6 +27,7 @@ import com.passbolt.mobile.android.common.usecase.AsyncUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderDetailsUseCase
 import com.passbolt.mobile.android.domain.metadata.model.MetadataKeyPurpose.ENCRYPT
 import com.passbolt.mobile.android.domain.metadata.usecase.db.GetLocalMetadataKeysUseCase
+import com.passbolt.mobile.android.ui.MetadataTypeModel
 import com.passbolt.mobile.android.ui.MetadataTypeModel.V4
 import com.passbolt.mobile.android.ui.MetadataTypeModel.V5
 
@@ -37,13 +38,14 @@ class CanCreateResourceUseCase(
     private val getLocalFolderDetailsUseCase: GetLocalFolderDetailsUseCase,
 ) : AsyncUseCase<CanCreateResourceUseCase.Input, CanCreateResourceUseCase.Output> {
     override suspend fun execute(input: Input): Output {
-        val defaultMetadata =
-            getMetadataTypesSettingsUseCase
-                .execute(Unit)
-                .metadataTypesSettingsModel
-                .defaultMetadataType
+        val metadataType =
+            input.metadataType
+                ?: getMetadataTypesSettingsUseCase
+                    .execute(Unit)
+                    .metadataTypesSettingsModel
+                    .defaultMetadataType
 
-        return when (defaultMetadata) {
+        return when (metadataType) {
             V4 -> Output(canCreateResource = true)
             V5 -> {
                 val v5CreationAllowed =
@@ -90,6 +92,7 @@ class CanCreateResourceUseCase(
 
     data class Input(
         val folderId: String? = null,
+        val metadataType: MetadataTypeModel? = null,
     )
 
     data class Output(

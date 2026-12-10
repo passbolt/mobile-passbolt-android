@@ -8,7 +8,6 @@
     <string name="got_it">Am înțeles</string>
     <string name="try_again">Încercați din nou</string>
     <string name="continue_label">Continuați</string>
-    <string name="copied_info">%s copiat!</string>
     <string name="stop_scanning">Opriți scanarea</string>
     <string name="delete">Ștergeți</string>
     <string name="are_you_sure">Sunteți sigur?</string>
@@ -170,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">Contul nu există</string>
     <string name="dialog_account_does_not_exist_subtitle">Contul a fost șters sau suspendat.</string>
     <string name="dialog_account_does_not_exist_connect_account">Conectează-te la un cont existent</string>
-    <string name="dialog_mfa_mfa">Autentificare multi-factor</string>
     <string name="dialog_mfa_yubikey_otp">OTP YubiKey</string>
     <string name="dialog_mfa_duo">Autentificarea multi-factor Duo</string>
     <string name="dialog_mfa_scan_youbikey">Scanați YubiKey</string>

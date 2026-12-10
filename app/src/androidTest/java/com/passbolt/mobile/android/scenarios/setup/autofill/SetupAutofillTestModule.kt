@@ -42,6 +42,12 @@ val autofillNotConfiguredModuleTests =
                 override fun isAccessibilityAutofillSetup() = true
 
                 override fun getChromeNativeAutofillStatus() = NOT_SUPPORTED
+
+                override fun isCredentialProviderSupported() = false
+
+                override fun isCredentialProviderPickerSupported() = false
+
+                override fun isPassboltCredentialProviderSet() = false
             }
         }
     }
@@ -61,6 +67,12 @@ val autofillConfiguredModuleTests =
                 override fun isAccessibilityAutofillSetup() = true
 
                 override fun getChromeNativeAutofillStatus() = NOT_SUPPORTED
+
+                override fun isCredentialProviderSupported() = false
+
+                override fun isCredentialProviderPickerSupported() = false
+
+                override fun isPassboltCredentialProviderSet() = false
             }
         }
     }

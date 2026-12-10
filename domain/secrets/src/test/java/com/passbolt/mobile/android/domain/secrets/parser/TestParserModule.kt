@@ -64,6 +64,7 @@ val testParserModule =
         single {
             SecretParser(
                 secretValidationRunner = get(),
+                secretTypeMarkerValidator = SecretTypeMarkerValidator(),
             )
         }
         single(named(JSON_MODEL_GSON)) { GsonBuilder().serializeNulls().create() }
