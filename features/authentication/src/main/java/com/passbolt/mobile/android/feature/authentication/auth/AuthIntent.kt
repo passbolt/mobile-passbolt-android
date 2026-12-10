@@ -63,4 +63,13 @@ sealed interface AuthIntent {
     data object DismissServerNotReachable : AuthIntent
 
     data object RejectChangedServerFingerprint : AuthIntent
+
+    data object SkipLocalNetworkPermission : AuthIntent
+
+    data object GrantLocalNetworkPermission : AuthIntent
+
+    data class LocalNetworkPermissionResolved(
+        val granted: Boolean,
+        val canAskAgain: Boolean,
+    ) : AuthIntent
 }

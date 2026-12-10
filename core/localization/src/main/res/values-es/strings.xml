@@ -8,7 +8,6 @@
     <string name="got_it">Entendido</string>
     <string name="try_again">Inténtelo de nuevo</string>
     <string name="continue_label">Continuar</string>
-    <string name="copied_info">%s copiado!</string>
     <string name="stop_scanning">Detener el escaneo</string>
     <string name="delete">Eliminar</string>
     <string name="are_you_sure">¿Está seguro?</string>
@@ -170,7 +169,6 @@
     <string name="dialog_account_does_not_exist_title">La cuenta no existe</string>
     <string name="dialog_account_does_not_exist_subtitle">La cuenta ha sido eliminada</string>
     <string name="dialog_account_does_not_exist_connect_account">Conectar a una cuenta existente</string>
-    <string name="dialog_mfa_mfa">Autenticación de múltiples factores</string>
     <string name="dialog_mfa_yubikey_otp">YubiKey OTP</string>
     <string name="dialog_mfa_duo">Autenticación Duo de múltiples factores</string>
     <string name="dialog_mfa_scan_youbikey">Escanea tu YubiKey</string>

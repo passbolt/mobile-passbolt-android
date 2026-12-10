@@ -30,8 +30,8 @@ configure<LicenseeExtension> {
     allowUrl("https://jsoup.org/license")
 }
 
-val projectVersionName: String by rootProject.extra
-val projectVersionCode: Int by rootProject.extra
+val projectVersionName = rootProject.extra["projectVersionName"] as String
+val projectVersionCode = rootProject.extra["projectVersionCode"] as Int
 
 fun getVersionCode(): Int = System.getenv("GITLAB_BUILD_NUMBER")?.toInt() ?: projectVersionCode
 
@@ -148,6 +148,7 @@ dependencies {
     implementation(project(":qrscan"))
     implementation(project(":gopenpgp"))
     implementation(project(":autofillresources"))
+    implementation(project(":credentialmanager"))
     implementation(project(":authentication"))
     implementation(project(":main"))
     implementation(project(":home"))
@@ -218,7 +219,9 @@ dependencies {
     implementation(project(":mfa-domain"))
     implementation(project(":resourcetypes-data"))
     implementation(project(":pwnedpasswordsapi"))
+    implementation(project(":assetlinks"))
     implementation(project(":passwordgenerator"))
+    implementation(project(":webauthn"))
     implementation(project(":metadata-domain"))
     implementation(project(":metadata-data"))
     implementation(project(":biometrickey-data"))

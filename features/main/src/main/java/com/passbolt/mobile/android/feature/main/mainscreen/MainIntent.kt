@@ -9,6 +9,14 @@ sealed interface MainIntent {
 
     data object CloseChromeNativeAutofill : MainIntent
 
+    data object GoToCredentialProviderSettings : MainIntent
+
+    data object CloseCredentialProviderEncouragement : MainIntent
+
+    data class CredentialProviderPickerResult(
+        val isResultOk: Boolean,
+    ) : MainIntent
+
     data object Resumed : MainIntent
 
     data class TabSelected(

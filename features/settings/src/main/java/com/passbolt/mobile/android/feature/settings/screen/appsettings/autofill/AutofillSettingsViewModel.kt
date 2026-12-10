@@ -26,6 +26,7 @@ package com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.ENABLED
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.NOT_SUPPORTED
+import com.passbolt.mobile.android.core.autofill.credentialprovider.ShouldUseCredentialProviderPicker
 import com.passbolt.mobile.android.core.compose.SideEffectViewModel
 import com.passbolt.mobile.android.domain.preferences.usecase.GetGlobalPreferencesUseCase
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.ErrorSnackbarType.NATIVE_AUTOFILL_NOT_SUPPORTED
@@ -35,16 +36,21 @@ import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateToEncourageNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.NavigateUp
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderPicker
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.OpenCredentialProviderSettings
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillScreenSideEffect.ShowErrorSnackBar
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.CredentialProviderPickerResult
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.GoBack
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleAccessibilityAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleChromeNativeAutofill
+import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleCredentialProvider
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.ToggleNativeAutofill
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.autofill.AutofillSettingsIntent.UpdateAutofillState
 import timber.log.Timber
 
 internal class AutofillSettingsViewModel(
     private val autofillInformationProvider: AutofillInformationProvider,
+    private val shouldUseCredentialProviderPicker: ShouldUseCredentialProviderPicker,
     private val getGlobalPreferencesUseCase: GetGlobalPreferencesUseCase,
 ) : SideEffectViewModel<AutofillSettingsState, AutofillScreenSideEffect>(AutofillSettingsState()) {
     init {
@@ -53,11 +59,30 @@ internal class AutofillSettingsViewModel(
 
     fun onIntent(intent: AutofillSettingsIntent) {
         when (intent) {
+            is CredentialProviderPickerResult -> handleCredentialProviderPickerResult(intent.isResultOk)
             GoBack -> emitSideEffect(NavigateUp)
             ToggleAccessibilityAutofill -> toggleAccessibilityAutofill()
             ToggleChromeNativeAutofill -> emitSideEffect(NavigateToChromeNativeAutofill)
+            ToggleCredentialProvider -> toggleCredentialProvider()
             ToggleNativeAutofill -> toggleNativeAutofill()
             UpdateAutofillState -> loadInitialValues()
+        }
+    }
+
+    private fun toggleCredentialProvider() {
+        if (!viewState.value.isCredentialProviderChecked && shouldUseCredentialProviderPicker()) {
+            Timber.d("Opening the system credential picker to enable the Passbolt credential provider")
+            emitSideEffect(OpenCredentialProviderPicker)
+        } else {
+            emitSideEffect(OpenCredentialProviderSettings)
+        }
+    }
+
+    private fun handleCredentialProviderPickerResult(isResultOk: Boolean) {
+        loadInitialValues()
+        if (isResultOk && !viewState.value.isCredentialProviderChecked) {
+            Timber.d("The system credential picker closed without enabling the provider, opening the credential provider settings")
+            emitSideEffect(OpenCredentialProviderSettings)
         }
     }
 
@@ -90,12 +115,17 @@ internal class AutofillSettingsViewModel(
         val chromeNativeAutofillStatus = autofillInformationProvider.getChromeNativeAutofillStatus()
         val isChromeNativeAutofillChecked = chromeNativeAutofillStatus == ENABLED
         val isChromeNativeAutofillEnabled = chromeNativeAutofillStatus != NOT_SUPPORTED
+        val isCredentialProviderSupported = autofillInformationProvider.isCredentialProviderSupported()
+        val isCredentialProviderChecked =
+            isCredentialProviderSupported && autofillInformationProvider.isPassboltCredentialProviderSet()
         updateViewState {
             copy(
                 isNativeAutofillChecked = isNativeAutofillChecked,
                 isAccessibilityAutofillChecked = isAccessibilityAutofillChecked,
                 isChromeNativeAutofillChecked = isChromeNativeAutofillChecked,
                 isChromeNativeAutofillEnabled = isChromeNativeAutofillEnabled,
+                isCredentialProviderSupported = isCredentialProviderSupported,
+                isCredentialProviderChecked = isCredentialProviderChecked,
             )
         }
     }

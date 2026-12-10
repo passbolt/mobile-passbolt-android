@@ -164,6 +164,50 @@ class PassphraseMemoryCacheTest : KoinTest {
         }
 
     @Test
+    fun test_CacheIsClearedOnRead_WhenElapsedRealtimeReachesExpiration_WithoutTimerTicks() {
+        passphraseMemoryCache.set(TEST_PASSPHRASE)
+
+        testTimeProvider.advanceBy(PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS)
+
+        assertThat(passphraseMemoryCache.get()).isInstanceOf(PotentialPassphrase.PassphraseNotPresent::class.java)
+        assertThat(passphraseMemoryCache.hasPassphrase()).isFalse()
+        assertThat(passphraseMemoryCache.getSessionDurationSeconds()).isNull()
+    }
+
+    @Test
+    fun test_PassphraseIsPresentOnRead_WhenElapsedRealtimeIsJustBeforeExpiration() {
+        passphraseMemoryCache.set(TEST_PASSPHRASE)
+
+        testTimeProvider.advanceBy(PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS - 1)
+
+        assertThat(passphraseMemoryCache.get()).isInstanceOf(PotentialPassphrase.Passphrase::class.java)
+        assertThat(passphraseMemoryCache.hasPassphrase()).isTrue()
+    }
+
+    @Test
+    fun test_SessionDurationIsMeasuredOnElapsedRealtime() {
+        passphraseMemoryCache.set(TEST_PASSPHRASE)
+        assertThat(passphraseMemoryCache.getSessionDurationSeconds())
+            .isEqualTo(PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS / 1000)
+
+        testTimeProvider.advanceBy(ONE_MINUTE_MILLIS)
+
+        assertThat(passphraseMemoryCache.getSessionDurationSeconds())
+            .isEqualTo((PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS - ONE_MINUTE_MILLIS) / 1000)
+    }
+
+    @Test
+    fun test_CacheTimeoutIsRenewedOnElapsedRealtime_AfterNewPassphraseValueIsSet() {
+        passphraseMemoryCache.set(TEST_PASSPHRASE)
+        testTimeProvider.advanceBy(PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS - 1)
+
+        passphraseMemoryCache.set(TEST_PASSPHRASE)
+        testTimeProvider.advanceBy(PassphraseMemoryCache.CACHE_EXPIRATION_MILLIS - 1)
+
+        assertThat(passphraseMemoryCache.get()).isInstanceOf(PotentialPassphrase.Passphrase::class.java)
+    }
+
+    @Test
     fun test_ConcurrentReadNeverReturnsPartiallyErasedPassphrase() =
         runBlocking {
             passphraseMemoryCache.set(LONG_PASSPHRASE)
@@ -194,6 +238,7 @@ class PassphraseMemoryCacheTest : KoinTest {
     private companion object {
         private val TEST_PASSPHRASE = "passphrase".toByteArray()
         private const val LIFECYCLE_OBSERVATION_TIMEOUT_MILLIS = 1_000L
+        private const val ONE_MINUTE_MILLIS = 60_000L
 
         private const val STRESS_READER_COUNT = 4
         private const val STRESS_ITERATIONS = 2_000

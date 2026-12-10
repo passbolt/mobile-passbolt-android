@@ -71,7 +71,9 @@ import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.InitiateData
 import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.NavigateToCreateResourceForm
 import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.NavigateToCreateTotp
 import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.NavigateToEditResourceForm
+import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.ShowErrorSnackbar
 import com.passbolt.mobile.android.feature.otp.screen.OtpSideEffect.ShowSuccessSnackbar
+import com.passbolt.mobile.android.feature.otp.screen.SnackbarErrorType.DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.otp.screen.SnackbarSuccessType.OTP_CREATED
 import com.passbolt.mobile.android.feature.otp.screen.SnackbarSuccessType.RESOURCE_CREATED
 import com.passbolt.mobile.android.feature.otp.screen.SnackbarSuccessType.RESOURCE_EDITED
@@ -313,6 +315,26 @@ class OtpViewModelTest : KoinTest {
                 val revealedItem = state.uiOtps.first { it.resource.resourceId == otpResources.first().resourceId }
                 assertThat(revealedItem.isVisible).isTrue()
                 assertThat(revealedItem.otpValue).isEqualTo(OTP_VALUE)
+            }
+        }
+
+    @Test
+    fun `should show error snackbar and reveal no otp when the secret is refused`() =
+        runTest {
+            mockSuccessfulTotpFetch(otpFlow = flowOf(SecretPropertyActionResult.DecryptionFailure()))
+            viewModel = get { parametersOf(ShowSuggestedModel.DoNotShow) }
+            advanceUntilIdle()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(RevealOtp(otpResources.first()))
+
+                val effect = awaitItem()
+                assertIs<ShowErrorSnackbar>(effect)
+                assertThat(effect.type).isEqualTo(DECRYPTION_FAILURE)
+                assertThat(
+                    viewModel.viewState.value.uiOtps
+                        .none { it.isVisible },
+                ).isTrue()
             }
         }
 

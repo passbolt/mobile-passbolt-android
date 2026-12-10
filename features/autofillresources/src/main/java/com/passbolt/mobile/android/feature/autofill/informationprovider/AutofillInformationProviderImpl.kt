@@ -1,8 +1,11 @@
 package com.passbolt.mobile.android.feature.autofill.informationprovider
 
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
+import android.credentials.CredentialManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.autofill.AutofillManager
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider
@@ -11,6 +14,9 @@ import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.Chr
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.ENABLED
 import com.passbolt.mobile.android.core.autofill.AutofillInformationProvider.ChromeNativeAutofillStatus.NOT_SUPPORTED
 import com.passbolt.mobile.android.feature.autofill.accessibility.AccessibilityService
+import com.passbolt.mobile.android.feature.autofill.autofill.PassboltAutofillService
+import com.passbolt.mobile.android.feature.credentialmanager.PassboltCredentialProviderService
+import timber.log.Timber
 import com.passbolt.mobile.android.core.common.R as CommonR
 
 /**
@@ -42,7 +48,16 @@ class AutofillInformationProviderImpl(
 ) : AutofillInformationProvider {
     override fun isAutofillServiceSupported() = autofillManager.isAutofillSupported
 
-    override fun isPassboltAutofillServiceSet() = autofillManager.hasEnabledAutofillServices()
+    override fun isPassboltAutofillServiceSet() = autofillManager.hasEnabledAutofillServices() || isPassboltInAutofillServiceSetting()
+
+    private fun isPassboltInAutofillServiceSetting(): Boolean {
+        val autofillService = Settings.Secure.getString(context.contentResolver, AUTOFILL_SERVICE_SETTING)
+        if (autofillService.isNullOrEmpty()) {
+            return false
+        }
+        return ComponentName.unflattenFromString(autofillService) ==
+            ComponentName(context, PassboltAutofillService::class.java)
+    }
 
     override fun isAccessibilityOverlayEnabled() = Settings.canDrawOverlays(context)
 
@@ -91,10 +106,33 @@ class AutofillInformationProviderImpl(
             }
     }
 
+    override fun isCredentialProviderSupported() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
+    override fun isCredentialProviderPickerSupported() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+    override fun isPassboltCredentialProviderSet(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return false
+        }
+        val credentialManager = context.getSystemService(CredentialManager::class.java) ?: return false
+        val passboltProvider = ComponentName(context, PassboltCredentialProviderService::class.java)
+        return try {
+            credentialManager.isEnabledCredentialProviderService(passboltProvider)
+        } catch (e: NullPointerException) {
+            Timber.w(
+                e,
+                "Credential Manager could not tell whether the Passbolt provider is enabled, " +
+                    "treating it as not enabled",
+            )
+            false
+        }
+    }
+
     private companion object {
         // Query "Chrome Stable"
         private const val CHROME_AUTOFILL_PROVIDER_NAME = ".AutofillThirdPartyModeContentProvider"
         private const val CHROME_PROVIDER_THIRD_PARTY_MODE_COLUMN = "autofill_third_party_state"
         private const val CHROME_PROVIDER_THIRD_PARTY_MODE_ACTIONS_URI_PATH = "autofill_third_party_mode"
+        private const val AUTOFILL_SERVICE_SETTING = "autofill_service"
     }
 }

@@ -27,6 +27,7 @@ import com.passbolt.mobile.android.ui.CustomFieldModel
 import com.passbolt.mobile.android.ui.OtpItemWrapper
 import com.passbolt.mobile.android.ui.PermissionModelUi
 import com.passbolt.mobile.android.ui.ResourceUiModel
+import com.passbolt.mobile.android.ui.contentType
 import java.util.UUID
 
 data class ResourceDetailsState(
@@ -47,14 +48,20 @@ data class ResourceDetailsState(
     val requiredResourceModel: ResourceUiModel
         get() = requireNotNull(resourceData.resourceModel)
 
+    val showPasskeySection: Boolean
+        get() = resourceData.resourceModel?.contentType()?.isPasskey() == true
+
     val showPasswordSection: Boolean
         get() =
-            resourceData.resourceModel
-                ?.metadataJsonModel
-                ?.username
-                ?.isNotBlank() == true ||
-                passwordData.showPasswordItem ||
-                metadataData.mainUri.isNotEmpty()
+            !showPasskeySection &&
+                (
+                    resourceData.resourceModel
+                        ?.metadataJsonModel
+                        ?.username
+                        ?.isNotBlank() == true ||
+                        passwordData.showPasswordItem ||
+                        metadataData.mainUri.isNotEmpty()
+                )
 
     val showMetadataSection =
         metadataData.showMetadataDescriptionItem ||

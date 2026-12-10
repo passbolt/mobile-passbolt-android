@@ -24,16 +24,12 @@
 package com.passbolt.mobile.android
 
 import com.google.common.truth.Truth.assertThat
-import com.passbolt.mobile.android.commontest.TestCoroutineLaunchContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runTest
+import com.passbolt.mobile.android.common.time.TimeProvider
 import org.junit.Test
 
-@ExperimentalCoroutinesApi
 class BackgroundGracePeriodTimerTest {
-    private val testCoroutineLaunchContext = TestCoroutineLaunchContext()
-    private val timer = BackgroundGracePeriodTimer(coroutineLaunchContext = testCoroutineLaunchContext)
+    private val timeProvider = FakeElapsedRealtimeProvider()
+    private val timer = BackgroundGracePeriodTimer(timeProvider = timeProvider)
 
     @Test
     fun `isWithinGracePeriod returns false when no background event recorded`() {
@@ -41,54 +37,73 @@ class BackgroundGracePeriodTimerTest {
     }
 
     @Test
-    fun `isWithinGracePeriod returns true immediately after going to background`() =
-        runTest(testCoroutineLaunchContext.ui) {
-            timer.start()
+    fun `isWithinGracePeriod returns true immediately after going to background`() {
+        timer.start()
 
-            assertThat(timer.isWithinGracePeriod()).isTrue()
-        }
-
-    @Test
-    fun `isWithinGracePeriod returns true just before grace period expires`() =
-        runTest(testCoroutineLaunchContext.ui) {
-            timer.start()
-            advanceTimeBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
-
-            assertThat(timer.isWithinGracePeriod()).isTrue()
-        }
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+    }
 
     @Test
-    fun `isWithinGracePeriod returns false after grace period expires`() =
-        runTest(testCoroutineLaunchContext.ui) {
-            timer.start()
-            advanceTimeBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS + 1)
+    fun `isWithinGracePeriod returns true just before grace period expires`() {
+        timer.start()
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
 
-            assertThat(timer.isWithinGracePeriod()).isFalse()
-        }
-
-    @Test
-    fun `reset resets the timer`() =
-        runTest(testCoroutineLaunchContext.ui) {
-            timer.start()
-            assertThat(timer.isWithinGracePeriod()).isTrue()
-
-            timer.reset()
-            assertThat(timer.isWithinGracePeriod()).isFalse()
-        }
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+    }
 
     @Test
-    fun `grace period restarts on subsequent background events`() =
-        runTest(testCoroutineLaunchContext.ui) {
-            timer.start()
-            advanceTimeBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS + 1)
-            assertThat(timer.isWithinGracePeriod()).isFalse()
+    fun `isWithinGracePeriod returns false once elapsed realtime reaches grace period`() {
+        timer.start()
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS)
 
-            // go foreground then background again
-            timer.reset()
-            timer.start()
-            assertThat(timer.isWithinGracePeriod()).isTrue()
+        assertThat(timer.isWithinGracePeriod()).isFalse()
+    }
 
-            advanceTimeBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
-            assertThat(timer.isWithinGracePeriod()).isTrue()
+    @Test
+    fun `reset resets the timer`() {
+        timer.start()
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+
+        timer.reset()
+        assertThat(timer.isWithinGracePeriod()).isFalse()
+    }
+
+    @Test
+    fun `grace period restarts on subsequent background events`() {
+        timer.start()
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS + 1)
+        assertThat(timer.isWithinGracePeriod()).isFalse()
+
+        // go foreground then background again
+        timer.reset()
+        timer.start()
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+    }
+
+    @Test
+    fun `start measures the grace period from the latest background event`() {
+        timer.start()
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
+        timer.start()
+        timeProvider.advanceBy(BackgroundGracePeriodTimer.GRACE_PERIOD_MILLIS - 1)
+
+        assertThat(timer.isWithinGracePeriod()).isTrue()
+    }
+
+    private class FakeElapsedRealtimeProvider : TimeProvider {
+        private var elapsedRealtimeMillis = 0L
+
+        fun advanceBy(millis: Long) {
+            elapsedRealtimeMillis += millis
         }
+
+        override fun getCurrentEpochSeconds(): Long = error("Not used")
+
+        override fun getCurrentEpochMillis(): Long = error("Not used")
+
+        override fun getElapsedRealtimeMillis(): Long = elapsedRealtimeMillis
+    }
 }

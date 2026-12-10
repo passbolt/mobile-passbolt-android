@@ -1,20 +1,21 @@
 [versions]
-androidGradlePlugin = "9.4.1"
+androidGradlePlugin = "9.5.2"
 commonsValidator = "1.11.0"
 dexmakerMockitoInlineExtended = "2.28.6"
 desugarJdkLibs = "2.1.5"
-kotlin = "2.4.20"
-kotlinKsp = "2.3.12"
+kotlin = "2.4.21"
+kotlinKsp = "2.3.14"
 coroutines = "1.11.0"
 koinBom = "4.2.2"
-composeLifecycleViewModel = "2.11.0"
+composeLifecycleViewModel = "2.11.1"
 junit = "4.13.2"
-mockito = "5.23.0"
-mockitoKotlin = "6.3.0"
+mockito = "5.24.0"
+mockitoKotlin = "6.4.0"
 truth = "1.4.5"
 androidxJUnit = "1.3.0"
 espresso = "3.7.0"
 turbine = "1.2.1"
+webauthn4j = "0.32.1.RELEASE"
 androidXTest = "1.7.0"
 ktlint = "14.2.0"
 ktlintTool = "1.6.0"
@@ -22,46 +23,47 @@ detekt = "1.23.8"
 leakcanary = "2.14"
 dependencyAnalysis = "3.17.0"
 licensee = "1.14.1"
-androidXcore = "1.19.0"
+androidXcore = "1.19.1"
 security = "1.1.0"
 biometric = "1.2.0-alpha05"
 browser = "1.10.0"
-fragment = "1.9.0"
-cameraX = "1.6.2"
-lifecycle = "2.11.0"
+credentials = "1.6.0"
+fragment = "1.9.1"
+cameraX = "1.7.0"
+lifecycle = "2.11.1"
 appStartUp = "1.2.0"
 splashScreen = "1.2.0"
 retrofit = "3.0.0"
-okHttp = "5.5.0"
+okHttp = "5.5.1"
 timber = "5.0.1"
 mlkit = "17.3.0"
 zxing = "4.3.0"
-gson = "2.14.0"
-appDistribution = "5.3.0"
+gson = "2.15.0"
+appDistribution = "5.3.1"
 coil = "3.6.3"
 easylauncher = "6.4.1"
 fusionauthJwt = "6.0.0"
-serializationJson = "1.11.0"
+serializationJson = "1.13.0"
 room = "3.0.3"
-sqliteCipher = "4.19.0"
+sqliteCipher = "4.20.0"
 sqlite = "2.7.1"
 yubikitAndroid = "2.9.0"
 rootbeer = "0.1.2"
-playStorePublisher = "4.1.1"
+playStorePublisher = "4.1.2"
 inAppUpdate = "2.1.0"
 inAppReview = "2.0.2"
 okio = "3.18.2"
 otp = "2.4.1"
-apacheCommonsCodec = "1.22.1"
+apacheCommonsCodec = "1.23.0"
 jsonSchemaFriend = "0.12.5"
 jsonPath = "2.10.0"
 jsonAssert = "2.0-rc1"
 androidxComposeBom = "2026.09.00"
-composeRulset = "0.6.6"
+composeRulset = "0.6.8"
 accompanist-drawablepainer = "0.37.3"
-nav3Core = "1.1.7"
-nav3ViewModel = "2.11.0"
-paging-compose = "3.5.1"
+nav3Core = "1.2.2"
+nav3ViewModel = "2.11.1"
+paging-compose = "3.5.3"
 glance = "1.2.0"
 screenshot = "0.0.1-alpha15"
 
@@ -70,6 +72,7 @@ screenshot = "0.0.1-alpha15"
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlin-coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlin-serializationjson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
+kotlin-serializationcbor = { module = "org.jetbrains.kotlinx:kotlinx-serialization-cbor", version.ref = "serializationJson" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 
 # androidx
@@ -77,6 +80,7 @@ androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidXcore
 security = { module = "androidx.security:security-crypto", version.ref = "security" }
 biometric = { module = "androidx.biometric:biometric-ktx", version.ref = "biometric" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
 camerax = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
 camerax-view = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
@@ -158,6 +162,7 @@ truth = { module = "com.google.truth:truth", version.ref = "truth" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "androidxJUnit" }
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+webauthn4j-core = { module = "com.webauthn4j:webauthn4j-core", version.ref = "webauthn4j" }
 kotlin-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 android-tests-runner = { module = "androidx.test:runner", version.ref = "androidXTest" }
 android-test-rules = { module = "androidx.test:rules", version.ref = "androidXTest" }

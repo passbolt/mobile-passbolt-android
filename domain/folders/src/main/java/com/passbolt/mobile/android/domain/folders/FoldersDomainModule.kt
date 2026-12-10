@@ -28,6 +28,7 @@ import com.passbolt.mobile.android.domain.folders.usecase.AddLocalFolderUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.CreateFolderUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.FetchFolderPermissionsUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.FolderShareInteractor
+import com.passbolt.mobile.android.domain.folders.usecase.FolderSharedStateInteractor
 import com.passbolt.mobile.android.domain.folders.usecase.FoldersInteractor
 import com.passbolt.mobile.android.domain.folders.usecase.GetFoldersPaginatedUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalDirectChildFoldersPaginatedUseCase
@@ -55,6 +56,7 @@ val foldersDomainModule =
         singleOf(::RemoveLocalFolderPermissionsUseCase)
         singleOf(::AddLocalFolderPermissionsUseCase)
         singleOf(::FolderShareInteractor)
+        singleOf(::FolderSharedStateInteractor)
         singleOf(::SetLocalFoldersUpdateStateUseCase)
         singleOf(::UpsertLocalFoldersUseCase)
         singleOf(::RemoveLocalFoldersWithUpdateStateUseCase)

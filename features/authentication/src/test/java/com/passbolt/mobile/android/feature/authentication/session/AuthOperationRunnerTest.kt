@@ -26,6 +26,8 @@ package com.passbolt.mobile.android.feature.authentication.session
 import android.app.Activity
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.passbolt.mobile.android.core.architecture.result.DomainResult
+import com.passbolt.mobile.android.core.architecture.result.DomainResult.Incomplete.Error.Reason.OFFLINE
 import com.passbolt.mobile.android.core.mvp.authentication.AuthenticatedUseCaseOutput
 import com.passbolt.mobile.android.core.mvp.authentication.AuthenticationState.Authenticated
 import com.passbolt.mobile.android.core.mvp.authentication.AuthenticationState.Unauthenticated.Reason.Passphrase
@@ -76,6 +78,7 @@ class AuthOperationRunnerTest : KoinTest {
                     single { mockRefreshSessionUseCase }
                     single { mockAppForegroundListener }
                     singleOf(::SessionRefreshTrackingFlow)
+                    singleOf(::BackendSessionResolver)
                 },
             )
         }
@@ -225,7 +228,49 @@ class AuthOperationRunnerTest : KoinTest {
             }
             mockRefreshSessionUseCase.stub {
                 on { execute(Unit) }.thenReturn(
-                    RefreshSessionUseCase.Output.Failure,
+                    RefreshSessionUseCase.Output.Failure(DomainResult.Incomplete.Unauthorized),
+                )
+            }
+            whenever(mockPassphraseMemoryCache.getSessionDurationSeconds()).thenReturn(60L)
+
+            val operationJob =
+                launch {
+                    runAuthenticatedOperation(request = operationSpy)
+                }
+
+            val sessionRefreshTrackingFlow = get<SessionRefreshTrackingFlow>()
+            sessionRefreshTrackingFlow
+                .needSessionRefreshFlow()
+                .test {
+                    assertThat(awaitItem()).isEqualTo(NeedsRefresh(Session))
+                    cancelAndIgnoreRemainingEvents()
+                }
+
+            operationJob.cancel()
+
+            verify(operationSpy, never()).invoke()
+        }
+
+    @Test
+    fun `operation should trigger full sign in if session refresh cannot reach the server`() =
+        runTest {
+            val sampleAuthenticatedOperation =
+                object : () -> AuthenticatedUseCaseOutput {
+                    override fun invoke(): AuthenticatedUseCaseOutput =
+                        object : AuthenticatedUseCaseOutput {
+                            override val authenticationState = Authenticated
+                        }
+                }
+            val operationSpy = spy(sampleAuthenticatedOperation)
+            whenever(mockAppForegroundListener.isForeground()) doReturn true
+            mockGetSessionExpiryUseCase.stub {
+                on { execute(Unit) }.thenReturn(
+                    GetSessionExpiryUseCase.Output.JwtAlreadyExpired,
+                )
+            }
+            mockRefreshSessionUseCase.stub {
+                on { execute(Unit) }.thenReturn(
+                    RefreshSessionUseCase.Output.Failure(DomainResult.Incomplete.Error(OFFLINE, null)),
                 )
             }
             whenever(mockPassphraseMemoryCache.getSessionDurationSeconds()).thenReturn(60L)
@@ -267,7 +312,7 @@ class AuthOperationRunnerTest : KoinTest {
             }
             mockRefreshSessionUseCase.stub {
                 on { execute(Unit) }.thenReturn(
-                    RefreshSessionUseCase.Output.Failure,
+                    RefreshSessionUseCase.Output.Failure(DomainResult.Incomplete.Unauthorized),
                 )
             }
             whenever(mockPassphraseMemoryCache.getSessionDurationSeconds()).thenReturn(60L)

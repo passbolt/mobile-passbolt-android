@@ -45,7 +45,7 @@ import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.ResumeView
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupIntent.UseBiometric
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToAccessibilityPolicies
-import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToAppSystemSettings
+import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToBiometricEnrollment
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.NavigateToEncourageAutofill
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.ShowBiometricPrompt
 import com.passbolt.mobile.android.feature.setup.biometric.BiometricSetupSideEffect.ShowErrorSnackbar
@@ -181,7 +181,7 @@ class BiometricSetupViewModelTest : KoinTest {
 
     @OptIn(ExperimentalTime::class)
     @Test
-    fun `use biometric when biometric is not set up should navigate to system settings`() =
+    fun `use biometric when biometric is not set up should navigate to biometric enrollment`() =
         runTest {
             val biometricInformationProvider: BiometricInformationProvider = get()
             whenever(biometricInformationProvider.hasBiometricSetUp()) doReturn false
@@ -192,7 +192,7 @@ class BiometricSetupViewModelTest : KoinTest {
                 viewModel.onIntent(UseBiometric)
 
                 val effect = awaitItem()
-                assertIs<NavigateToAppSystemSettings>(effect)
+                assertIs<NavigateToBiometricEnrollment>(effect)
             }
         }
 

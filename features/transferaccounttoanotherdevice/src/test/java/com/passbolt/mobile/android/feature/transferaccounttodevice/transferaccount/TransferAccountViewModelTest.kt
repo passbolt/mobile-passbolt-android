@@ -37,6 +37,8 @@ import com.passbolt.mobile.android.domain.mobiletransfer.usecase.CreateTransferU
 import com.passbolt.mobile.android.domain.mobiletransfer.usecase.ViewTransferUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase.Output.JwtWillExpire
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.feature.transferaccounttoanotherdevice.transferaccount.TransferAccountIntent.CancelTransfer
 import com.passbolt.mobile.android.feature.transferaccounttoanotherdevice.transferaccount.TransferAccountIntent.ConfirmCancelTransfer
 import com.passbolt.mobile.android.feature.transferaccounttoanotherdevice.transferaccount.TransferAccountIntent.DismissCancelDialog
@@ -99,6 +101,8 @@ class TransferAccountViewModelTest : KoinTest {
                         single { mock<ViewTransferUseCase>() }
                         single { mock<GetSessionUseCase>() }
                         single { mock<GetSessionExpiryUseCase>() }
+                        single { mock<RefreshSessionUseCase>() }
+                        singleOf(::BackendSessionResolver)
                         single { mock<PassphraseMemoryCache>() }
                         singleOf(::TransferAccountIdlingResource)
                         singleOf(::TestCoroutineLaunchContext) bind CoroutineLaunchContext::class

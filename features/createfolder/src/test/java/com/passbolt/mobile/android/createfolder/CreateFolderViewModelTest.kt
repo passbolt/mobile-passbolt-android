@@ -47,6 +47,7 @@ import com.passbolt.mobile.android.domain.folders.usecase.AddLocalFolderPermissi
 import com.passbolt.mobile.android.domain.folders.usecase.AddLocalFolderUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.CreateFolderUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.FolderShareInteractor
+import com.passbolt.mobile.android.domain.folders.usecase.FolderSharedStateInteractor
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderDetailsUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderLocationUseCase
 import com.passbolt.mobile.android.domain.folders.usecase.GetLocalFolderPermissionsUseCase
@@ -54,6 +55,8 @@ import com.passbolt.mobile.android.domain.folders.usecase.GetLocalParentFolderPe
 import com.passbolt.mobile.android.domain.users.usecase.GetLocalCurrentUserUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase.Output.JwtWillExpire
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
 import com.passbolt.mobile.android.mappers.UsersModelMapper
 import com.passbolt.mobile.android.ui.PermissionModel
 import com.passbolt.mobile.android.ui.PermissionModelUi
@@ -81,6 +84,7 @@ import org.koin.test.KoinTestRule
 import org.koin.test.get
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -104,11 +108,14 @@ class CreateFolderViewModelTest : KoinTest {
                         single { mock<GetLocalFolderDetailsUseCase>() }
                         single { mock<GetLocalParentFolderPermissionsToApplyToNewItemUseCase>() }
                         single { mock<FolderShareInteractor>() }
+                        single { mock<FolderSharedStateInteractor>() }
                         single { mock<AddLocalFolderUseCase>() }
                         single { mock<AddLocalFolderPermissionsUseCase>() }
                         single { mock<GetLocalCurrentUserUseCase>() }
                         single { mock<UsersModelMapper>() }
                         single { mock<GetSessionExpiryUseCase>() }
+                        single { mock<RefreshSessionUseCase>() }
+                        singleOf(::BackendSessionResolver)
                         single { mock<PassphraseMemoryCache>() }
                         single { CreateFolderIdlingResource() }
                         singleOf(::TestCoroutineLaunchContext) bind CoroutineLaunchContext::class
@@ -316,6 +323,7 @@ class CreateFolderViewModelTest : KoinTest {
             setupMocksForSharedParentFolder()
             setupSuccessfulFolderCreation()
             setupSuccessfulFolderShare()
+            setupSuccessfulLocalSharedStateUpdate()
 
             viewModel = get()
             viewModel.onIntent(Initialize(PARENT_FOLDER_ID))
@@ -329,7 +337,34 @@ class CreateFolderViewModelTest : KoinTest {
             }
 
             verify(get<CreateFolderUseCase>()).execute(any())
-            verify(get<FolderShareInteractor>()).shareFolder(any(), any())
+            val folderShareInteractor = get<FolderShareInteractor>()
+            val folderSharedStateInteractor = get<FolderSharedStateInteractor>()
+            val order = inOrder(folderShareInteractor, folderSharedStateInteractor)
+            order.verify(folderShareInteractor).shareFolder(any(), any())
+            order.verify(folderSharedStateInteractor).updateLocalSharedState(mockNewFolderModel)
+        }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun `should emit FolderCreated when updating local shared state fails after sharing`() =
+        runTest {
+            setupMocksForSharedParentFolder()
+            setupSuccessfulFolderCreation()
+            setupSuccessfulFolderShare()
+            setupFailedLocalSharedStateUpdate()
+
+            viewModel = get()
+            viewModel.onIntent(Initialize(PARENT_FOLDER_ID))
+            viewModel.onIntent(FolderNameChanged("Test Folder"))
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(Save)
+
+                val sideEffect = awaitItem()
+                assertIs<FolderCreated>(sideEffect)
+            }
+
+            verify(get<FolderSharedStateInteractor>()).updateLocalSharedState(mockNewFolderModel)
         }
 
     @OptIn(ExperimentalTime::class)
@@ -353,6 +388,7 @@ class CreateFolderViewModelTest : KoinTest {
 
             verify(get<CreateFolderUseCase>()).execute(any())
             verify(get<FolderShareInteractor>(), never()).shareFolder(any(), any())
+            verify(get<FolderSharedStateInteractor>(), never()).updateLocalSharedState(any())
         }
 
     @OptIn(ExperimentalTime::class)
@@ -375,6 +411,8 @@ class CreateFolderViewModelTest : KoinTest {
                 assertIs<ShowErrorSnackbar>(sideEffect)
                 assertThat(sideEffect.type).isEqualTo(SnackbarErrorType.SHARE_FOLDER_ERROR)
             }
+
+            verify(get<FolderSharedStateInteractor>(), never()).updateLocalSharedState(any())
         }
 
     @OptIn(ExperimentalTime::class)
@@ -474,6 +512,22 @@ class CreateFolderViewModelTest : KoinTest {
         val folderShareInteractor = get<FolderShareInteractor>()
 
         whenever(folderShareInteractor.shareFolder(any(), any())) doReturn FolderShareInteractor.Output.Success
+    }
+
+    private suspend fun setupSuccessfulLocalSharedStateUpdate() {
+        val folderSharedStateInteractor = get<FolderSharedStateInteractor>()
+
+        whenever(folderSharedStateInteractor.updateLocalSharedState(any())) doReturn
+            FolderSharedStateInteractor.Output.Success
+    }
+
+    private suspend fun setupFailedLocalSharedStateUpdate() {
+        val folderSharedStateInteractor = get<FolderSharedStateInteractor>()
+
+        whenever(folderSharedStateInteractor.updateLocalSharedState(any())) doReturn
+            FolderSharedStateInteractor.Output.Failure(
+                DomainResult.Incomplete.Error(UNKNOWN, "Fetch failed"),
+            )
     }
 
     private suspend fun setupFailedFolderShare() {

@@ -9,6 +9,7 @@ import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.totp.T
 import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.totp.TotpSecretValidationError.MustBeBase32
 import com.passbolt.mobile.android.feature.resourceform.additionalsecrets.totp.TotpSecretValidationError.MustNotBeEmpty
 import com.passbolt.mobile.android.ui.LeadingContentType.CUSTOM_FIELDS
+import com.passbolt.mobile.android.ui.LeadingContentType.PASSKEY
 import com.passbolt.mobile.android.ui.LeadingContentType.PASSWORD
 import com.passbolt.mobile.android.ui.LeadingContentType.PIN_CODE
 import com.passbolt.mobile.android.ui.LeadingContentType.STANDALONE_NOTE
@@ -30,7 +31,7 @@ internal fun getScreenTitle(
                 CUSTOM_FIELDS -> context.getString(LocalizationR.string.resource_form_create_custom_fields)
                 STANDALONE_NOTE -> context.getString(LocalizationR.string.resource_form_create_note)
                 PIN_CODE -> context.getString(LocalizationR.string.resource_form_create_pin_code)
-                null -> ""
+                PASSKEY, null -> ""
             }
         is Edit -> context.getString(LocalizationR.string.resource_form_edit_resource, mode.resourceName.toSingleLine())
         null -> ""

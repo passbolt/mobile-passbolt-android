@@ -1,5 +1,6 @@
 package com.passbolt.mobile.android.feature.authentication.navigation
 
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import com.passbolt.mobile.android.core.compose.PassboltTheme
 import com.passbolt.mobile.android.core.navigation.ActivityIntents.AuthConfig
 import com.passbolt.mobile.android.core.navigation.compose.AppNavigator
@@ -13,7 +14,6 @@ import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNa
 import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNavigationKey.MfaUnknownProvider
 import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNavigationKey.MfaWebauthn
 import com.passbolt.mobile.android.core.navigation.compose.keys.AuthenticationNavigationKey.MfaYubikey
-import com.passbolt.mobile.android.core.navigation.compose.results.NavigationResultEventBus
 import com.passbolt.mobile.android.feature.authentication.accountslist.AccountsListScreen
 import com.passbolt.mobile.android.feature.authentication.auth.AuthScreen
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaDialogState
@@ -51,7 +51,7 @@ class AuthenticationFeatureNavigation : FeatureModuleNavigation {
             }
 
             entry<MfaTotp> { key ->
-                val resultBus = NavigationResultEventBus.current
+                val resultBus = LocalResultEventBus.current
                 val navigator: AppNavigator = koinInject()
                 val params = LocalAuthenticationParams.current
                 PassboltTheme {
@@ -67,7 +67,7 @@ class AuthenticationFeatureNavigation : FeatureModuleNavigation {
             }
 
             entry<MfaYubikey> { key ->
-                val resultBus = NavigationResultEventBus.current
+                val resultBus = LocalResultEventBus.current
                 val navigator: AppNavigator = koinInject()
                 val params = LocalAuthenticationParams.current
                 PassboltTheme {
@@ -83,7 +83,7 @@ class AuthenticationFeatureNavigation : FeatureModuleNavigation {
             }
 
             entry<MfaDuo> { key ->
-                val resultBus = NavigationResultEventBus.current
+                val resultBus = LocalResultEventBus.current
                 val navigator: AppNavigator = koinInject()
                 val params = LocalAuthenticationParams.current
                 PassboltTheme {
@@ -99,7 +99,7 @@ class AuthenticationFeatureNavigation : FeatureModuleNavigation {
             }
 
             entry<MfaWebauthn> { key ->
-                val resultBus = NavigationResultEventBus.current
+                val resultBus = LocalResultEventBus.current
                 val navigator: AppNavigator = koinInject()
                 val params = LocalAuthenticationParams.current
                 PassboltTheme {
@@ -115,7 +115,7 @@ class AuthenticationFeatureNavigation : FeatureModuleNavigation {
             }
 
             entry<MfaUnknownProvider> {
-                val resultBus = NavigationResultEventBus.current
+                val resultBus = LocalResultEventBus.current
                 val navigator: AppNavigator = koinInject()
                 PassboltTheme {
                     UnknownProviderScreen(

@@ -34,7 +34,7 @@ class AccountModelMapper {
     private fun map(account: Account) =
         AccountModelUi.AccountModel(
             userId = account.userId,
-            title = account.label ?: defaultLabel(account.firstName, account.lastName),
+            label = account.label ?: defaultLabel(account.firstName, account.lastName),
             email = account.email,
             avatar = account.avatarUrl,
             url = account.url,

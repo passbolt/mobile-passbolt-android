@@ -176,4 +176,46 @@ class SessionRefreshTrackingFlowTest {
                 expectNoEvents()
             }
         }
+
+    @Test
+    fun `an abandoned refresh is neither a needed refresh nor a valid session`() =
+        runTest {
+            sessionRefreshTrackingFlow.notifySessionRefreshNeeded(Session)
+
+            sessionRefreshTrackingFlow.notifySessionRefreshAbandoned()
+
+            sessionRefreshTrackingFlow.needSessionRefreshFlow().test {
+                expectNoEvents()
+            }
+            sessionRefreshTrackingFlow.sessionRefreshedFlow().test {
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `a refresh needed for the same reason after an abandoned one is emitted again`() =
+        runTest {
+            sessionRefreshTrackingFlow.needSessionRefreshFlow().test {
+                sessionRefreshTrackingFlow.notifySessionRefreshNeeded(Session)
+                assertEquals(NeedsRefresh(Session), awaitItem())
+
+                sessionRefreshTrackingFlow.notifySessionRefreshAbandoned()
+                sessionRefreshTrackingFlow.notifySessionRefreshNeeded(Session)
+
+                assertEquals(NeedsRefresh(Session), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a refresh after an abandoned one releases the waiters`() =
+        runTest {
+            sessionRefreshTrackingFlow.notifySessionRefreshNeeded(Session)
+            sessionRefreshTrackingFlow.notifySessionRefreshAbandoned()
+
+            sessionRefreshTrackingFlow.sessionRefreshedFlow().test {
+                sessionRefreshTrackingFlow.notifySessionRefreshed()
+
+                assertIs<Valid>(awaitItem())
+            }
+        }
 }

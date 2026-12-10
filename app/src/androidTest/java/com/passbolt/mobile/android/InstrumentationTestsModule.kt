@@ -58,6 +58,12 @@ val instrumentationTestsModule =
                 override fun isAccessibilityAutofillSetup() = false
 
                 override fun getChromeNativeAutofillStatus() = NOT_SUPPORTED
+
+                override fun isCredentialProviderSupported() = false
+
+                override fun isCredentialProviderPickerSupported() = false
+
+                override fun isPassboltCredentialProviderSet() = false
             }
         }
     }

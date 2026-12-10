@@ -62,6 +62,7 @@ import com.passbolt.mobile.android.feature.home.screen.HomeSideEffect.CopyToClip
 import com.passbolt.mobile.android.feature.home.screen.HomeSideEffect.NavigateToResourceUri
 import com.passbolt.mobile.android.feature.home.screen.HomeSideEffect.ShowErrorSnackbar
 import com.passbolt.mobile.android.feature.home.screen.ShowSuggestedModel.DoNotShow
+import com.passbolt.mobile.android.feature.home.screen.SnackbarErrorType.DECRYPTION_FAILURE
 import com.passbolt.mobile.android.feature.home.screen.SnackbarErrorType.TOGGLE_FAVOURITE_FAILURE
 import com.passbolt.mobile.android.feature.home.screen.data.HomeData
 import com.passbolt.mobile.android.feature.home.screen.data.HomeDataProvider
@@ -358,6 +359,50 @@ class HomeViewModelMenuTest : KoinTest {
                 assertThat(effect.label).isEqualTo("Note")
                 assertThat(effect.value).isEqualTo("note content")
                 assertThat(effect.isSensitive).isTrue()
+            }
+        }
+
+    @Test
+    fun `should show error snackbar and copy nothing when password secret is refused`() =
+        runTest {
+            val secretPropertiesInteractor = mock<SecretPropertiesActionsInteractor>()
+            whenever(secretPropertiesInteractor.providePassword()).thenReturn(
+                flowOf(SecretPropertyActionResult.DecryptionFailure()),
+            )
+            declare { secretPropertiesInteractor }
+
+            viewModel = get()
+            viewModel.onIntent(OpenResourceMenu(mockResourceModel("Resource 1")))
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CopyPassword)
+
+                val effect = awaitItem()
+                assertIs<ShowErrorSnackbar>(effect)
+                assertThat(effect.type).isEqualTo(DECRYPTION_FAILURE)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `should show error snackbar and copy nothing when note secret is refused`() =
+        runTest {
+            val secretPropertiesInteractor = mock<SecretPropertiesActionsInteractor>()
+            whenever(secretPropertiesInteractor.provideNote()).thenReturn(
+                flowOf(SecretPropertyActionResult.DecryptionFailure()),
+            )
+            declare { secretPropertiesInteractor }
+
+            viewModel = get()
+            viewModel.onIntent(OpenResourceMenu(mockResourceModel("Resource 1")))
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(CopyNote)
+
+                val effect = awaitItem()
+                assertIs<ShowErrorSnackbar>(effect)
+                assertThat(effect.type).isEqualTo(DECRYPTION_FAILURE)
+                expectNoEvents()
             }
         }
 

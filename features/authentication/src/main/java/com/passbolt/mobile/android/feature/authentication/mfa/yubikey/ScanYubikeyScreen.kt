@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -49,6 +47,7 @@ import com.passbolt.mobile.android.core.ui.button.PrimaryButton
 import com.passbolt.mobile.android.core.ui.dialogs.LeaveSetupAlertDialog
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
 import com.passbolt.mobile.android.core.ui.snackbar.ColoredSnackbarVisuals
+import com.passbolt.mobile.android.core.ui.switch.TextSwitch
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaDialogState
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaResult
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaResult.Closed
@@ -139,12 +138,14 @@ internal fun ScanYubikeyScreen(
 }
 
 @Composable
-private fun ScanYubikeyScreen(
+fun ScanYubikeyScreen(
     state: ScanYubikeyState,
     onIntent: (ScanYubikeyIntent) -> Unit,
     snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
+        modifier = modifier,
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -184,13 +185,6 @@ private fun ScanYubikeyScreen(
                 )
             }
 
-            Text(
-                text = stringResource(LocalizationR.string.dialog_mfa_mfa),
-                style = MaterialTheme.typography.titleSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
             Spacer(modifier = Modifier.height(24.dp))
 
             Image(
@@ -213,19 +207,11 @@ private fun ScanYubikeyScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                Checkbox(
-                    checked = state.rememberMe,
-                    onCheckedChange = { onIntent(ToggleRememberMe(it)) },
-                )
-                Text(
-                    text = stringResource(LocalizationR.string.dialog_mfa_remember_me),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            TextSwitch(
+                text = stringResource(LocalizationR.string.dialog_mfa_remember_me),
+                isChecked = state.rememberMe,
+                onCheckedChange = { onIntent(ToggleRememberMe(it)) },
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 

@@ -25,6 +25,9 @@ package com.passbolt.mobile.android.commontest.session
 
 import com.passbolt.mobile.android.core.passphrasememorycache.PassphraseMemoryCache
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.GetSessionExpiryUseCase
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.RefreshSessionUseCase
+import com.passbolt.mobile.android.feature.authentication.session.BackendSessionResolver
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.stub
@@ -51,4 +54,6 @@ val validSessionTestModule =
             whenever(mockPassphraseMemoryCache.getSessionDurationSeconds()).thenReturn(VALID_SESSION_DURATION_SECONDS)
             mockPassphraseMemoryCache
         }
+        single { mock<RefreshSessionUseCase>() }
+        singleOf(::BackendSessionResolver)
     }

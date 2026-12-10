@@ -99,6 +99,7 @@ class FoldersInteractorTest : KoinTest {
                     isApiFetchPageSizeManuallySet = false,
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
+                    isLocalNetworkPermissionDialogHidden = false,
                 ),
             )
     }
@@ -256,6 +257,7 @@ class FoldersInteractorTest : KoinTest {
                             arePasswordPoliciesAvailable = false,
                             canUpdatePasswordPolicies = false,
                             isV5MetadataAvailable = false,
+                            isPasskeyProviderEnabled = true,
                         ),
                 ),
             )

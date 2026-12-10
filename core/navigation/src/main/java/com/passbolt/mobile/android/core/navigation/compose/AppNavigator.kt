@@ -178,7 +178,7 @@ class AppNavigator(
         val sendIntent =
             Intent().apply {
                 action = Intent.ACTION_SEND
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 type = fileMimeType
 
                 putExtra(Intent.EXTRA_STREAM, contentUri)
@@ -199,6 +199,10 @@ class AppNavigator(
 
     fun openChromeNativeAutofillSettings(context: Context) {
         externalDeeplinkHandler.openChromeNativeAutofillSettings(context)
+    }
+
+    fun openCredentialProviderSettings(context: Context) {
+        externalDeeplinkHandler.openCredentialProviderSettings(context)
     }
 
     fun startTextShareSheet(
@@ -227,5 +231,9 @@ class AppNavigator(
 
     fun openAppOsSettings(context: Context) {
         externalDeeplinkHandler.openAppOsSettings(context)
+    }
+
+    fun openBiometricEnrollment(context: Context) {
+        externalDeeplinkHandler.openBiometricEnrollment(context)
     }
 }

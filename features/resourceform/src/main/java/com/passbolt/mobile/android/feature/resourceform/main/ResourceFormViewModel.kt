@@ -124,6 +124,7 @@ import com.passbolt.mobile.android.ui.ConfirmPermissionsMode
 import com.passbolt.mobile.android.ui.Entropy
 import com.passbolt.mobile.android.ui.LeadingContentType
 import com.passbolt.mobile.android.ui.LeadingContentType.CUSTOM_FIELDS
+import com.passbolt.mobile.android.ui.LeadingContentType.PASSKEY
 import com.passbolt.mobile.android.ui.LeadingContentType.PASSWORD
 import com.passbolt.mobile.android.ui.LeadingContentType.PIN_CODE
 import com.passbolt.mobile.android.ui.LeadingContentType.STANDALONE_NOTE
@@ -389,6 +390,19 @@ class ResourceFormViewModel(
                                         .joinToString("") { String(it) },
                                 passwordStrength = passwordStrength,
                                 passwordEntropyBits = entropy,
+                            ),
+                    )
+                }
+            }
+            PASSKEY -> {
+                updateViewState {
+                    copy(
+                        passkeyData =
+                            PasskeyData(
+                                relyingPartyId = resourceMetadata.passkey?.rpId.orEmpty(),
+                                username = resourceMetadata.username.orEmpty(),
+                                website = resourceMetadata.getMainUri(contentType),
+                                displayName = resourceSecret.passkey?.userDisplayName.orEmpty(),
                             ),
                     )
                 }
@@ -1082,7 +1096,7 @@ class ResourceFormViewModel(
                     Timber.d("Permissions drifted before saving the edit - reopening the confirmation")
                     emitSideEffect(
                         NavigateToConfirmPermissions(
-                            ConfirmPermissionsMode.Edit((mode as Edit).resourceId),
+                            ConfirmPermissionsMode.Edit(mode.resourceId),
                             driftedEntityNames = drifted.driftedEntityNames,
                         ),
                     )

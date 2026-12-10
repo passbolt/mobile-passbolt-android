@@ -11,9 +11,15 @@ import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import com.passbolt.mobile.android.core.autofill.system.AssistStructureParser
 import com.passbolt.mobile.android.core.autofill.system.classification.AutofillFieldClassifier
+import com.passbolt.mobile.android.core.mvp.coroutinecontext.CoroutineLaunchContext
 import com.passbolt.mobile.android.core.navigation.ActivityIntents
 import com.passbolt.mobile.android.core.navigation.AutofillMode
 import com.passbolt.mobile.android.core.navigation.AutofillType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
@@ -48,44 +54,32 @@ class PassboltAutofillService :
     private val assistStructureParser: AssistStructureParser by inject()
     private val autofillFieldClassifier: AutofillFieldClassifier by inject()
     private val remoteViewsFactory: RemoteViewsFactory by inject()
+    private val coroutineLaunchContext: CoroutineLaunchContext by inject()
+    private val job = SupervisorJob()
+    private val scope = CoroutineScope(job + coroutineLaunchContext.default)
 
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
-        Timber.d("Received fill request")
-        runCatching {
-            val parsedAutofillStructures =
-                assistStructureParser
-                    .parse(
-                        request.fillContexts.last().structure,
-                    )
-
-            val classification = autofillFieldClassifier.classifyFill(parsedAutofillStructures.structures)
-
-            // autofillable views not found
-            if (parsedAutofillStructures.hasDifferentDomains || classification == null) {
-                Timber.d("Did not find any autofillable views or views have different web domains")
-                null
-            } else {
-                Timber.d("Showing authentication prompt for ${classification.type}")
-                FillResponse
-                    .Builder()
-                    .setAuthentication(
-                        classification.allFields.map { it.id }.toTypedArray(),
-                        autofillResourcesPendingIntent(
-                            uri = classification.anchorDomain,
-                            type = classification.type,
-                        ).intentSender,
-                        remoteViewsFactory.getAutofillSelectDropdown(),
-                    ).build()
+        Timber.d("Received fill request ${request.id}")
+        val fillJob =
+            scope.launch {
+                runCatching {
+                    buildFillResponse(request)
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.e(it, "Fill request ${request.id} failed")
+                    callback.onFailure(it.message)
+                }.onSuccess {
+                    ensureActive()
+                    callback.onSuccess(it)
+                }
             }
-        }.onFailure {
-            Timber.e(it)
-            callback.onFailure(it.message)
-        }.onSuccess {
-            callback.onSuccess(it)
+        cancellationSignal.setOnCancelListener {
+            Timber.d("Fill request ${request.id} cancelled")
+            fillJob.cancel()
         }
     }
 
@@ -96,13 +90,48 @@ class PassboltAutofillService :
         // save is currently not supported
     }
 
+    override fun onDestroy() {
+        job.cancel()
+        super.onDestroy()
+    }
+
+    private suspend fun buildFillResponse(request: FillRequest): FillResponse? {
+        val parsedAutofillStructures =
+            assistStructureParser
+                .parse(
+                    request.fillContexts.last().structure,
+                )
+
+        val classification = autofillFieldClassifier.classifyFill(parsedAutofillStructures.structures)
+
+        // autofillable views not found
+        return if (parsedAutofillStructures.hasDifferentDomains || classification == null) {
+            Timber.d("Fill request ${request.id}: no autofillable views or different web domains")
+            null
+        } else {
+            Timber.d("Fill request ${request.id}: showing authentication prompt for ${classification.type}")
+            FillResponse
+                .Builder()
+                .setAuthentication(
+                    classification.allFields.map { it.id }.toTypedArray(),
+                    autofillResourcesPendingIntent(
+                        requestCode = request.id,
+                        uri = classification.anchorDomain,
+                        type = classification.type,
+                    ).intentSender,
+                    remoteViewsFactory.getAutofillSelectDropdown(),
+                ).build()
+        }
+    }
+
     private fun autofillResourcesPendingIntent(
+        requestCode: Int,
         uri: String?,
         type: AutofillType,
     ): PendingIntent =
         PendingIntent.getActivity(
             applicationContext,
-            AUTOFILL_RESOURCES_REQUEST_CODE,
+            requestCode,
             ActivityIntents.autofill(
                 context = this,
                 autofillModeName = AutofillMode.AUTOFILL.name,
@@ -111,8 +140,4 @@ class PassboltAutofillService :
             ),
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
-
-    private companion object {
-        private const val AUTOFILL_RESOURCES_REQUEST_CODE = 1001
-    }
 }

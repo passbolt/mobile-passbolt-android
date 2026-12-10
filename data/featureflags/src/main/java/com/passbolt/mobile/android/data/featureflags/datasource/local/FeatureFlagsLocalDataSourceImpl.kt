@@ -27,6 +27,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.passbolt.mobile.android.core.architecture.result.DomainResult
 import com.passbolt.mobile.android.data.featureflags.datasource.local.StorageConstants.FOLDERS_KEY
+import com.passbolt.mobile.android.data.featureflags.datasource.local.StorageConstants.PASSKEY_PROVIDER_KEY
 import com.passbolt.mobile.android.data.featureflags.datasource.local.StorageConstants.PASSWORD_EXPIRY_KEY
 import com.passbolt.mobile.android.data.featureflags.datasource.local.StorageConstants.PASSWORD_POLICIES_KEY
 import com.passbolt.mobile.android.data.featureflags.datasource.local.StorageConstants.PASSWORD_POLICIES_UPDATE_KEY
@@ -60,6 +61,7 @@ internal class FeatureFlagsLocalDataSourceImpl(
                     arePasswordPoliciesAvailable = it.getBoolean(PASSWORD_POLICIES_KEY, defaults.arePasswordPoliciesAvailable),
                     canUpdatePasswordPolicies = it.getBoolean(PASSWORD_POLICIES_UPDATE_KEY, defaults.canUpdatePasswordPolicies),
                     isV5MetadataAvailable = it.getBoolean(V5_METADATA, defaults.isV5MetadataAvailable),
+                    isPasskeyProviderEnabled = it.getBoolean(PASSKEY_PROVIDER_KEY, defaults.isPasskeyProviderEnabled),
                 ),
             )
         }
@@ -81,6 +83,7 @@ internal class FeatureFlagsLocalDataSourceImpl(
             putBoolean(PASSWORD_POLICIES_KEY, featureFlags.arePasswordPoliciesAvailable)
             putBoolean(PASSWORD_POLICIES_UPDATE_KEY, featureFlags.canUpdatePasswordPolicies)
             putBoolean(V5_METADATA, featureFlags.isV5MetadataAvailable)
+            putBoolean(PASSKEY_PROVIDER_KEY, featureFlags.isPasskeyProviderEnabled)
         }
     }
 

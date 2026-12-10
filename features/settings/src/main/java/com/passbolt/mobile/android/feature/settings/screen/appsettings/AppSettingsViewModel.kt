@@ -38,6 +38,7 @@ import com.passbolt.mobile.android.domain.biometrickey.model.BiometricKey
 import com.passbolt.mobile.android.domain.biometrickey.usecase.SaveBiometricKeyUseCase
 import com.passbolt.mobile.android.encryptedstorage.biometric.BiometricCipher
 import com.passbolt.mobile.android.feature.authentication.auth.usecase.BiometryInteractor
+import com.passbolt.mobile.android.feature.authentication.auth.usecase.SystemPromptCipherHolder
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent.CancelConfigureBiometric
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent.CancelConfirmKeyChange
 import com.passbolt.mobile.android.feature.settings.screen.appsettings.AppSettingsIntent.CancelDisableBiometric
@@ -79,6 +80,7 @@ internal class AppSettingsViewModel(
     private val savePassphraseUseCase: SavePassphraseUseCase,
     private val saveBiometricKeyUseCase: SaveBiometricKeyUseCase,
     private val detectAutofillConflict: DetectAutofillConflict,
+    private val systemPromptCipherHolder: SystemPromptCipherHolder,
 ) : SideEffectViewModel<AppSettingsState, AppSettingsSideEffect>(AppSettingsState()) {
     init {
         loadInitialValues()
@@ -212,6 +214,7 @@ internal class AppSettingsViewModel(
     fun disableBiometric() {
         val selectedAccount = getSelectedAccountUseCase.execute(Unit).selectedAccount
         removePassphraseUseCase.execute(UserIdInput(requireNotNull(selectedAccount)))
+        systemPromptCipherHolder.discard()
         updateViewState { copy(isDisableBiometricDialogVisible = false, isBiometricEnabled = false) }
     }
 }

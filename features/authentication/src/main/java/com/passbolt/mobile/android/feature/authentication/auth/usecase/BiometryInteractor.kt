@@ -34,6 +34,7 @@ class BiometryInteractor(
     private val removeAllAccountsPassphrasesUseCase: RemoveAllAccountsPassphrasesUseCase,
     private val biometricKeyRepository: BiometricKeyRepository,
     private val biometricInfoProvider: BiometricInformationProvider,
+    private val systemPromptCipherHolder: SystemPromptCipherHolder,
 ) {
     fun onBiometryReady(
         userId: String,
@@ -52,6 +53,7 @@ class BiometryInteractor(
     }
 
     fun disableBiometry() {
+        systemPromptCipherHolder.discard()
         removeAllAccountsPassphrasesUseCase.execute(Unit)
         biometricKeyRepository.removeBiometricKey()
     }

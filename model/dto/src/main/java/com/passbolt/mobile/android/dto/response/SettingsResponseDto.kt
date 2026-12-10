@@ -57,9 +57,14 @@ data class PluginsDto(
     val passwordPolicies: PluginAvailabilityDto?,
     val passwordPoliciesUpdate: PluginAvailabilityDto?,
     val metadata: PluginAvailabilityDto?,
+    val passkeyResourceTypes: PasskeysPluginDto?,
 )
 
 data class PluginAvailabilityDto(
     val enabled: Boolean?,
     val version: String?,
+)
+
+data class PasskeysPluginDto(
+    val interceptionEnabled: Boolean?,
 )

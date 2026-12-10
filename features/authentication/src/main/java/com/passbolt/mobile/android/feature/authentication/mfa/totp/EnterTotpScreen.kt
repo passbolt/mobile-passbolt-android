@@ -7,7 +7,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,6 +49,7 @@ import com.passbolt.mobile.android.core.navigation.compose.NavigationActivity.Au
 import com.passbolt.mobile.android.core.ui.dialogs.LeaveSetupAlertDialog
 import com.passbolt.mobile.android.core.ui.progressdialog.ProgressDialog
 import com.passbolt.mobile.android.core.ui.snackbar.ColoredSnackbarVisuals
+import com.passbolt.mobile.android.core.ui.switch.TextSwitch
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaDialogState
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaResult
 import com.passbolt.mobile.android.feature.authentication.mfa.MfaResult.Closed
@@ -155,11 +154,12 @@ internal fun EnterTotpScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EnterTotpScreen(
+fun EnterTotpScreen(
     state: EnterTotpState,
     onIntent: (EnterTotpIntent) -> Unit,
     snackbarHostState: SnackbarHostState,
     pinInputState: PinInputState,
+    modifier: Modifier = Modifier,
     isImeVisible: Boolean = WindowInsets.isImeVisible,
 ) {
     val textColor =
@@ -169,7 +169,7 @@ private fun EnterTotpScreen(
         }
 
     Scaffold(
-        modifier = Modifier.imePadding(),
+        modifier = modifier.imePadding(),
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -218,12 +218,6 @@ private fun EnterTotpScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = stringResource(LocalizationR.string.dialog_mfa_mfa),
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Spacer(modifier = Modifier.height(24.dp))
                     Image(
                         painter = painterResource(CoreUiR.drawable.totp_logo),
@@ -277,25 +271,16 @@ private fun EnterTotpScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                Checkbox(
-                    checked = state.rememberMe,
-                    onCheckedChange = { onIntent(ToggleRememberMe(it)) },
-                )
-                Text(
-                    text = stringResource(LocalizationR.string.dialog_mfa_remember_me),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-
             Spacer(modifier = Modifier.weight(1f))
 
+            TextSwitch(
+                text = stringResource(LocalizationR.string.dialog_mfa_remember_me),
+                isChecked = state.rememberMe,
+                onCheckedChange = { onIntent(ToggleRememberMe(it)) },
+            )
+
             if (state.hasOtherProvider) {
+                Spacer(modifier = Modifier.height(8.dp))
                 TextButton(
                     onClick = { onIntent(ChooseOtherProvider) },
                     modifier = Modifier.padding(bottom = 24.dp),
