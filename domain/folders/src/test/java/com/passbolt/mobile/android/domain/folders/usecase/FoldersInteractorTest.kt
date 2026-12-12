@@ -100,6 +100,7 @@ class FoldersInteractorTest : KoinTest {
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
                     isLocalNetworkPermissionDialogHidden = false,
+                    isCopyTotpOnAutofillEnabled = false,
                 ),
             )
     }

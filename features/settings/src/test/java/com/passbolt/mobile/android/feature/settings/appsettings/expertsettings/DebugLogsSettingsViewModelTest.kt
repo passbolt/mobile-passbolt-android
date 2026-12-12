@@ -96,6 +96,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
                     isLocalNetworkPermissionDialogHidden = false,
+                    isCopyTotpOnAutofillEnabled = false,
                 )
 
             viewModel = get()
@@ -119,6 +120,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
                     isLocalNetworkPermissionDialogHidden = false,
+                    isCopyTotpOnAutofillEnabled = false,
                 )
 
             viewModel = get()
@@ -142,6 +144,7 @@ class DebugLogsSettingsViewModelTest : KoinTest {
                     accessibilityPoliciesConsentGiven = true,
                     deprecatedOsWarningHiddenForSdk = null,
                     isLocalNetworkPermissionDialogHidden = false,
+                    isCopyTotpOnAutofillEnabled = false,
                 )
 
             viewModel = get()

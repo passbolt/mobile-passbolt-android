@@ -147,6 +147,7 @@ internal fun Koin.setupDefaultMocks() {
             accessibilityPoliciesConsentGiven = false,
             deprecatedOsWarningHiddenForSdk = null,
             isLocalNetworkPermissionDialogHidden = false,
+            isCopyTotpOnAutofillEnabled = false,
         )
 
     val getAccountDataUseCase: GetAccountDataUseCase = get()
